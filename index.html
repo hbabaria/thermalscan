@@ -685,6 +685,8 @@
     </style>
     <script src="src/engine.js"></script>
     <script src="src/drawing.js"></script>
+    <script src="src/pdfgeom.js"></script>
+    <script src="src/envelope.js"></script>
     <script src="src/reader.js"></script>
     <script src="src/report.js"></script>
 </head>
@@ -762,7 +764,7 @@
                 <div class="card-icon">🔎</div>
                 <div>
                     <h3>Check rooms and project settings</h3>
-                    <p class="card-sub">A floor plan does not show glass areas or which walls face outside, so set them here.</p>
+                    <p class="card-sub">Outside walls, glass and what is above each room are read from CAD drawings where the plan keeps its layers. Check them here.</p>
                 </div>
             </div>
             <div class="form-grid">
@@ -784,6 +786,20 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label>North on the drawing</label>
+                    <select id="northSelect">
+                        <option value="up">Top of the sheet</option>
+                        <option value="upright">Top right</option>
+                        <option value="right">Right of the sheet</option>
+                        <option value="downright">Bottom right</option>
+                        <option value="down">Bottom of the sheet</option>
+                        <option value="downleft">Bottom left</option>
+                        <option value="left">Left of the sheet</option>
+                        <option value="upleft">Top left</option>
+                    </select>
+                    <small id="northNote" class="card-sub">No north arrow found: check against the site plan.</small>
+                </div>
+                <div class="form-group">
                     <label>Glass</label>
                     <select id="glassType">
                         <option value="clear_with_blinds">Clear glass with blinds or curtains (0.25)</option>
@@ -792,12 +808,12 @@
                     </select>
                 </div>
             </div>
-            <p class="review-help">Each room is taken as a corner room: pick which corner of the building it is on, its glass as a percentage of the external walls, and what is above it. Untick rooms that are not air-conditioned. Set the height of double-height spaces.</p>
+            <p class="review-help">"From drawing" uses the outside walls and glass read from the plan, turned to the compass by the north setting above. Otherwise a room is taken as a corner room: pick which corner of the building it is on and its glass as a percentage of the external walls. Untick rooms that are not air-conditioned. Set the height of double-height spaces.</p>
             <div class="review-scroll">
                 <table class="review-table">
                     <thead><tr>
                         <th>AC</th><th>Room</th><th>Floor</th><th>Length ft</th><th>Width ft</th><th>Height ft</th><th>People</th>
-                        <th>External walls</th><th>Glass %</th><th>Above</th><th>Equipment W</th><th>From drawing</th><th></th>
+                        <th>External walls</th><th>Glass</th><th>Above</th><th>Equipment W</th><th>From drawing</th><th></th>
                     </tr></thead>
                     <tbody id="reviewBody"></tbody>
                 </table>
@@ -872,8 +888,9 @@
             ['northwest', 'NW + SW corner'], ['southwest', 'SW + SE corner'], ['northeast', 'NE + NW corner'], ['southeast', 'SE + NE corner'],
             ['internal', 'No external wall']
         ];
+        const DRAWING_FACING = ['drawing', 'From drawing'];
         const ABOVE_OPTIONS = [
-            ['auto', 'Auto (roof on top floor)'], ['conditioned', 'AC room above'], ['roof_exposed', 'Roof – exposed'],
+            ['auto', 'Auto (from drawings)'], ['conditioned', 'AC room above'], ['roof_exposed', 'Roof – exposed'],
             ['roof_insulated', 'Roof – insulated'], ['unconditioned', 'Non-AC space above']
         ];
         const CATEGORY_NAMES = {
@@ -881,7 +898,7 @@
             moderate: 'Moderate', coastal_humid: 'Coastal humid', cold: 'Cold'
         };
 
-        let files = [];        // { id, name, status }
+        let files = [];        // { id, name, status, plans }
         let reviewRooms = [];  // rows of the review table
         let project = null;    // last engine.calculateProject() result
         let chart = null;
@@ -954,9 +971,21 @@
                 renderFiles();
                 try {
                     const result = await reader.readDrawing(file, (msg) => { f.status = msg; renderFiles(); });
-                    result.rooms.forEach(r => reviewRooms.push(Object.assign({ fileId: f.id }, r)));
+                    result.rooms.forEach(r => {
+                        r.fileId = f.id;
+                        if (r.envelope) r.facing = 'drawing';
+                        reviewRooms.push(r);
+                    });
+                    f.plans = result.plans;
+                    if (result.north && !northTouched) {
+                        document.getElementById('northSelect').value = result.north;
+                        document.getElementById('northNote').textContent = 'Read from the north arrow on the drawing.';
+                    }
+                    stackFloors();
                     const ac = result.rooms.filter(r => r.include).length;
+                    const fromPlan = result.rooms.filter(r => r.include && r.envelope).length;
                     f.status = `✅ ${result.rooms.length} room(s) found, ${ac} air-conditioned${result.ocr ? ' (read by OCR)' : ''}` +
+                        (result.geometry ? ` · walls and glass read for ${fromPlan} of ${ac}` : ' · no wall or window layers: set walls and glass by hand') +
                         (result.missingSizes.length ? ` · labels without a size: ${result.missingSizes.join(', ')}` : '');
                 } catch (err) {
                     console.error(err);
@@ -968,9 +997,31 @@
             if (reviewRooms.length) showReview();
         }
 
+        let northTouched = false;
+        document.getElementById('northSelect').addEventListener('change', () => {
+            northTouched = true;
+            document.getElementById('northNote').textContent = 'Set by hand.';
+            renderReview();
+        });
+
+        /** What is above each room, from the floor plans lined up on one another. */
+        function stackFloors() {
+            const plans = [];
+            files.forEach(f => (f.plans || []).forEach(p => {
+                if (p.points.length) plans.push({ level: FLOOR_ORDER.indexOf(p.floor), points: p.points, rooms: p.rooms });
+            }));
+            reviewRooms.forEach(r => { delete r.aboveAuto; });
+            if (!plans.length) return;
+            const result = window.ThermalScan.envelope.spaceAbove(plans);
+            plans.forEach((p, i) => p.rooms.forEach((pr, j) => {
+                if (result[i][j]) pr.row.aboveAuto = result[i][j];
+            }));
+        }
+
         function removeFile(id) {
             files = files.filter(f => f.id !== id);
             reviewRooms = reviewRooms.filter(r => r.fileId !== id);
+            stackFloors();
             renderFiles();
             renderReview();
         }
@@ -997,6 +1048,25 @@
             document.getElementById('reviewSection').scrollIntoView({ behavior: 'smooth' });
         }
 
+        function drawingEnvelope(r) {
+            return window.ThermalScan.envelope.toEngineEnvelope(r.envelope, r.height, {
+                north: document.getElementById('northSelect').value
+            });
+        }
+
+        function glassText(r) {
+            const env = drawingEnvelope(r);
+            const area = env.windows.reduce((s, w) => s + w.area, 0);
+            const faces = env.walls.filter(w => w.type === 'exterior').map(w => w.orientation[0].toUpperCase() + (w.orientation.length > 5 ? w.orientation[5].toUpperCase() : ''));
+            return `${Math.round(area)} ft² · outside ${faces.join(' ') || 'none'}`;
+        }
+
+        function drawingNote(r) {
+            const parts = [r.sizeText || ''];
+            if (r.aboveAuto) parts.push('above: ' + ({ conditioned: 'AC room', unconditioned: 'non-AC space', roof_exposed: 'roof' })[r.aboveAuto]);
+            return parts.filter(Boolean).join(' · ');
+        }
+
         function renderReview() {
             const body = document.getElementById('reviewBody');
             body.innerHTML = reviewRooms.map((r, i) => `
@@ -1008,8 +1078,8 @@
                     <td><input type="number" step="0.25" min="1" data-i="${i}" data-k="width" value="${r.width}"></td>
                     <td><input type="number" step="0.5" min="7" data-i="${i}" data-k="height" value="${r.height}"></td>
                     <td><input type="number" step="1" min="0" data-i="${i}" data-k="occupants" value="${r.occupants}"></td>
-                    <td><select data-i="${i}" data-k="facing">${options(FACING_OPTIONS, r.facing)}</select></td>
-                    <td><input type="number" step="5" min="0" max="100" data-i="${i}" data-k="glassPct" value="${Math.round(r.windowToWallRatio * 100)}"></td>
+                    <td><select data-i="${i}" data-k="facing">${options(r.envelope ? [DRAWING_FACING, ...FACING_OPTIONS] : FACING_OPTIONS, r.facing)}</select></td>
+                    <td>${r.facing === 'drawing' ? `<span style="color: var(--text-tertiary); white-space: nowrap;">${glassText(r)}</span>` : `<input type="number" step="5" min="0" max="100" data-i="${i}" data-k="glassPct" value="${Math.round(r.windowToWallRatio * 100)}">`}</td>
                     <td><select data-i="${i}" data-k="above">${options(ABOVE_OPTIONS, r.above)}</select></td>
                     <td><input type="number" step="50" min="0" data-i="${i}" data-k="equipmentWatts" value="${r.equipmentWatts}"></td>
                     <td class="muted"></td>
@@ -1017,7 +1087,7 @@
                 </tr>`).join('');
             // Text read from a drawing goes in as values, never as HTML.
             body.querySelectorAll('input.name').forEach(el => { el.value = reviewRooms[+el.dataset.i].name; });
-            body.querySelectorAll('td.muted').forEach((el, i) => { el.textContent = reviewRooms[i].sizeText || ''; });
+            body.querySelectorAll('td.muted').forEach((el, i) => { el.textContent = drawingNote(reviewRooms[i]); });
             const n = reviewRooms.filter(r => r.include).length;
             document.getElementById('reviewCount').textContent = `${n} of ${reviewRooms.length} rooms selected for air conditioning`;
         }
@@ -1028,6 +1098,7 @@
             if (!r) return;
             const k = el.dataset.k;
             if (k === 'include') { r.include = el.checked; renderReview(); return; }
+            if (k === 'facing' || k === 'height') { r[k] = k === 'height' ? (parseFloat(el.value) || 0) : el.value; renderReview(); return; }
             if (k === 'glassPct') r.windowToWallRatio = Math.max(0, Math.min(100, parseFloat(el.value) || 0)) / 100;
             else if (['length', 'width', 'height', 'occupants', 'equipmentWatts'].includes(k)) r[k] = parseFloat(el.value) || 0;
             else r[k] = el.value;
@@ -1052,10 +1123,12 @@
                 wallConstruction: document.getElementById('wallType').value,
                 facing: r.facing === 'internal' ? 'west' : r.facing,
                 windowToWallRatio: r.windowToWallRatio,
-                above: r.above === 'auto' ? (r.floor === topFloor ? 'roof_exposed' : 'conditioned') : r.above,
+                above: r.above === 'auto' ? (r.aboveAuto || (r.floor === topFloor ? 'roof_exposed' : 'conditioned')) : r.above,
                 below: r.floor === 'ground' || r.floor === 'basement' ? 'ground' : 'conditioned'
             };
-            if (r.facing === 'internal') {
+            if (r.facing === 'drawing' && r.envelope) {
+                Object.assign(room, drawingEnvelope(r));
+            } else if (r.facing === 'internal') {
                 const L = Math.max(r.length, r.width);
                 const W = Math.min(r.length, r.width);
                 room.walls = [L, W, L, W].map(length => ({ length, type: 'partition_unconditioned' }));

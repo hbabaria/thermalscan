@@ -9,12 +9,15 @@ Everything runs in the browser. There is no server, no account and no paid servi
 Live at **https://hbabaria.github.io/thermalscan/**. You can also open `index.html` in a browser (double-clicking the file works) or serve the folder with any static host.
 
 1. **Upload** PDF floor plans or scanned images, one per floor. ThermalScan reads room names and sizes, for example `MASTER BEDROOM` with `25'-6" X 25'-9"`, `4200 X 3600` or `4.2 x 3.6 M`. It uses the PDF's text layer, or OCR (Tesseract.js) for scans. The floor comes from the file name, such as "Ground Floor" or "FF". You can also add rooms by hand.
+
+   For CAD PDFs that keep their layers (wall, window, curtain wall and door layers, as AutoCAD exports them), ThermalScan also reads the geometry: each room's outline, which walls face outside and how much glass is on each. Plans of different floors are lined up through their walls and columns to tell what is above each room: an AC room, a non-AC space, or roof (top floor, terrace or double height).
 2. **Check rooms** in the review table:
    - untick rooms that are not air-conditioned (toilets, decks and parking start unticked);
    - fix sizes and height (double-height spaces);
-   - set which corner of the building each room is on, its glass as a percentage of the external walls, and what is above it.
+   - rooms read from the drawing geometry show "From drawing", with their glass area and outside walls; otherwise set which corner of the building the room is on and its glass as a percentage of the external walls;
+   - check what is above each room ("Auto" uses the stacked plans when they could be lined up).
 
-   Also set the project's city, wall construction and glass type.
+   Also set the project's city, wall construction, glass type and where north is on the drawing. ThermalScan looks for an "N" north arrow; if there is none, it assumes north is at the top of the sheet, so check it against the site plan.
 3. **Calculate:** shows the total TR, a breakdown of where the heat comes from, and a room schedule.
 4. **Report:** opens the printable room-by-room report (save it as PDF from the print dialog), or exports a CSV for Excel.
 
@@ -28,7 +31,7 @@ The report follows the Carrier E-20 / ISHRAE room heat load sheet that Indian ME
 
 ## Calculation engine
 
-`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/drawing.js` finds rooms in drawing text, `src/reader.js` gets that text in the browser (pdf.js or OCR), and `src/report.js` renders the report. All are plain JavaScript with no build step.
+`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/drawing.js` finds rooms in drawing text, `src/pdfgeom.js` pulls line segments and their CAD layers out of a PDF, `src/envelope.js` turns them into outside walls, glass and stacked floors, `src/reader.js` does the reading in the browser (pdf.js or OCR), and `src/report.js` renders the report. All are plain JavaScript with no build step.
 
 Main assumptions, all adjustable through `settings`:
 
@@ -57,7 +60,11 @@ When walls are not given, the engine assumes a corner room. The long wall faces 
 
 ## Calibration
 
-`test/calibration.test.js` runs the consultant E-20 sheet for an 18-room bungalow in Ahmedabad (`test/fixtures/reference-bungalow.json`, anonymised). Given the sheet's own entries, the engine reproduces every room's ERSH, ERLH, outside air heat, grand total and supply CFM within 0.1%, with two documented exceptions. `test/drawing.test.js` reads the three floor plans of the same house (text only, title block removed).
+`test/calibration.test.js` runs the consultant E-20 sheet for an 18-room bungalow in Ahmedabad (`test/fixtures/reference-bungalow.json`, anonymised). Given the sheet's own entries, the engine reproduces every room's ERSH, ERLH, outside air heat, grand total and supply CFM within 0.1%, with two documented exceptions. `test/drawing.test.js` reads the three floor plans of the same house (text only, title block removed), and `test/envelope.test.js` their wall, window and door lines (geometry only).
+
+From the three plans alone (no inputs typed in, heights set to the sheet's 14.5 ft), the 13 rooms that are on both the plans and the sheet come to 49.8 to 54.4 TR, depending on where north is taken, against 53.9 TR on the sheet. The sheet's room orientations do not follow one north on these plans, so a single figure cannot be matched; individual rooms differ by up to about 25%, mostly from glass orientation.
+
+Scanned plans: OCR keeps only dark ink (coloured services and grey furniture are dropped), reads the page in tiles, twice (sparse text and page layout), and puts right common misreads of room words. On a 300 dpi render of the first floor plan it finds 6 of 9 room sizes, against 1 before.
 
 ## Tests
 
@@ -69,7 +76,7 @@ Needs Node 18 or later; there is nothing to install. OCR in the browser loads Te
 
 ## Roadmap
 
-- Read external walls, windows, north arrow and door/window schedules from the drawing geometry, so fewer inputs need review.
+- Read window sizes from door/window schedules where the drawing set has one, and sill/lintel heights from sections.
 - Bundle pdf.js and the OCR engine so the tool works offline.
 - Design hour selection (hourly ETD and solar tables) and block load with diversity.
 - Calibrate against more consultant sheets.
