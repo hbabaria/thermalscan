@@ -134,3 +134,24 @@ test('repairs sizes that OCR misreads', () => {
   }
   assert.equal(drawing.parseSize(`23'19" x 20'-3"`), null, 'inches of 12 or more are not a size');
 });
+
+test('OCR misreads in room labels are put right', () => {
+  assert.equal(drawing.repairOcrLabel('MASTER BEDR0OM'), 'MASTER BEDROOM');
+  assert.equal(drawing.repairOcrLabel('Dressing+Toi1et'), 'DRESSING+TOILET');
+  assert.equal(drawing.repairOcrLabel('Dre Sing +Toilet'), 'DRESSING +TOILET');
+  assert.equal(drawing.repairOcrLabel('Gyrn'), 'GYM');
+  // Sizes, door tags and unknown words are left alone.
+  assert.equal(drawing.repairOcrLabel("14'-6\" X 12'-0\""), "14'-6\" X 12'-0\"");
+  assert.equal(drawing.repairOcrLabel('D3'), 'D3');
+  assert.equal(drawing.repairOcrLabel('Dn'), 'Dn');
+});
+
+test('rooms from two OCR passes are joined without repeats', () => {
+  const a = [{ name: 'Bedroom', length: 14, width: 12, position: { x: 100, y: 100 } }];
+  const b = [
+    { name: 'Bedroom', length: 14, width: 12, position: { x: 104, y: 98 } },
+    { name: 'Kitchen', length: 10, width: 8, position: { x: 300, y: 100 } },
+    { name: 'Bedrm', length: 14, width: 12, position: { x: 500, y: 500 } },
+  ];
+  assert.deepEqual(drawing.mergeRoomLists([a, b], 15).map((r) => r.name), ['Bedroom', 'Kitchen']);
+});

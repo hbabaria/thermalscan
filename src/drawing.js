@@ -110,6 +110,73 @@
     return t;
   }
 
+
+  // Words that make up room labels, for putting right OCR misreads such as
+  // "Toi1et", "Bedr0om" or "Dre Sing".
+  const LABEL_WORDS = [
+    'MASTER', 'BEDROOM', 'GUEST', 'DAUGHTER', 'SON', 'KIDS', 'CHILDREN', 'PARENTS', 'LIVING', 'DRAWING',
+    'FAMILY', 'LOUNGE', 'DINING', 'KITCHEN', 'HOME', 'THEATRE', 'THEATER', 'STUDY', 'OFFICE', 'CABIN',
+    'CONFERENCE', 'MEETING', 'GYM', 'DRESSING', 'DRESS', 'WARDROBE', 'TOILET', 'BATH', 'POWDER', 'PASSAGE',
+    'CORRIDOR', 'BALCONY', 'VERANDAH', 'TERRACE', 'PARKING', 'SERVANT', 'STORE', 'UTILITY', 'LAUNDRY',
+    'PANTRY', 'LOBBY', 'RECEPTION', 'FOYER', 'STAIRCASE', 'COURT', 'YARD', 'AREA', 'ROOM', 'HALL', 'PUJA',
+  ];
+
+  function editDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+    }
+    return d[a.length][b.length];
+  }
+
+  /** The room word an OCR token was meant to be, or null. */
+  function nearestLabelWord(token) {
+    const t = token.toUpperCase().replace(/0/g, 'O').replace(/[1|!]/g, 'I').replace(/5/g, 'S').replace(/[^A-Z]/g, '');
+    if (t.length < 3) return null;
+    const allowed = t.length <= 5 ? 1 : 2;
+    let best = null;
+    LABEL_WORDS.forEach((w) => {
+      const dist = Math.min(editDistance(t, w), editDistance(t.replace(/I/g, 'L'), w), editDistance(t.replace(/RN/g, 'M'), w));
+      if (dist <= allowed && Math.abs(w.length - t.length) <= allowed && (!best || dist < best.dist)) best = { w, dist };
+    });
+    return best ? best.w : null;
+  }
+
+  /**
+   * Puts right OCR misreads in a room label: each word (or two neighbouring
+   * pieces of one word) close to a known room word is replaced by it. Text
+   * with sizes or with no near match is left alone.
+   */
+  function repairOcrLabel(text) {
+    if (/\d['"]|\d\s*[xX×]\s*\d/.test(text)) return text;
+    const tokens = String(text).split(/\s+/).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < tokens.length; i++) {
+      // "+Toi1et" keeps its "+"; split it off first.
+      const parts = tokens[i].match(/^([^A-Za-z0-9]*)(.*?)([^A-Za-z0-9]*)$/);
+      const [, pre, core, post] = parts;
+      if (/^[A-Za-z][A-Za-z01|!5]*$/.test(core) && !/^[A-Z]?\d+$/.test(core)) {
+        const joined = i + 1 < tokens.length && /^[A-Za-z]+$/.test(tokens[i + 1]) ? nearestLabelWord(core + tokens[i + 1]) : null;
+        if (joined && !nearestLabelWord(core)) { out.push(pre + joined); i++; continue; }
+        const w = nearestLabelWord(core);
+        if (w) { out.push(pre + w + post); continue; }
+      }
+      // A word glued to a "+": "Dressing+1o" → try the tail on its own.
+      const glued = tokens[i].match(/^(.+?)\+(.+)$/);
+      if (glued) {
+        const a = nearestLabelWord(glued[1]) || glued[1];
+        const b = nearestLabelWord(glued[2]) || glued[2];
+        out.push(`${a}+${b}`);
+        continue;
+      }
+      out.push(tokens[i]);
+    }
+    return out.join(' ');
+  }
+
   /**
    * Parses a size string. Returns { length, width, unit, raw } in feet, or null.
    * length is the larger side.
@@ -246,6 +313,21 @@
     return null;
   }
 
+
+  /**
+   * Joins room lists from several reads of the same page (OCR passes): a room
+   * is added unless one already found sits close by or has the same name and size.
+   */
+  function mergeRoomLists(lists, distance) {
+    const out = [];
+    lists.forEach((rooms) => rooms.forEach((r) => {
+      const dup = out.some((a) => (a.position && r.position && Math.hypot(a.position.x - r.position.x, a.position.y - r.position.y) < distance)
+        || (a.length === r.length && a.width === r.width));
+      if (!dup) out.push(r);
+    }));
+    return out;
+  }
+
   function defaultsFor(type, area) {
     const d = ROOM_DEFAULTS[type] || ROOM_DEFAULTS.default;
     const occupants = d.occupantsPerSqft ? Math.max(d.minOccupants, Math.round(area * d.occupantsPerSqft)) : d.occupants;
@@ -258,7 +340,7 @@
    */
   function extractRooms(rawItems, options = {}) {
     let items = mergeLines(rawItems);
-    if (options.ocr) items = items.map((it) => Object.assign({}, it, { str: repairOcrSize(it.str) }));
+    if (options.ocr) items = items.map((it) => Object.assign({}, it, { str: repairOcrLabel(repairOcrSize(it.str)) }));
     const labels = [];
     const sizes = [];
 
@@ -314,7 +396,7 @@
         area: +area.toFixed(1),
         sizeText: size.raw,
         sizeUnit: size.unit,
-        position: { x: label.item.x, y: label.item.y },
+        position: { x: label.item.x + label.item.w / 2, y: label.item.y + label.item.h / 2 },
       }, defaultsFor(label.type.type, area)));
     });
 
@@ -343,7 +425,7 @@
 
   return {
     ROOM_TYPES, ROOM_DEFAULTS, FLOOR_ORDER,
-    parseSize, repairOcrSize, fromPdfTextContent, fromOcrWords, fromPlainText, mergeLines,
+    parseSize, repairOcrSize, repairOcrLabel, mergeRoomLists, fromPdfTextContent, fromOcrWords, fromPlainText, mergeLines,
     extractRooms, looksLikeLabel, detectFloor, detectFloorFromName, defaultsFor, needsOcr, classify,
   };
 });
