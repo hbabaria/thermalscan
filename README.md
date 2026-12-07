@@ -17,7 +17,7 @@ Open `heat-load-calculator.html` in a browser (double-clicking the file works), 
   Then press *Calculate selected rooms*.
 - **Report:** *Cooling Load Report (E-20 sheet)* opens a printable report. Use the browser's print dialog to save it as PDF.
 
-`index.html` is a design mock-up for the next UI and does not calculate anything yet.
+`mockup.html` is a design mock-up for the next UI and does not calculate anything yet. `index.html` opens the calculator.
 
 ## The report
 
