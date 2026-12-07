@@ -123,6 +123,18 @@
             color: var(--text);
         }
         
+        .review-card { margin-bottom: 2rem; }
+        .review-help { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem; }
+        .review-scroll { overflow-x: auto; }
+        .review-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .review-table th { text-align: left; padding: 0.4rem; border-bottom: 2px solid var(--border, #ddd); white-space: nowrap; }
+        .review-table td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--border, #eee); }
+        .review-table input[type=number] { width: 4.5rem; padding: 0.25rem; }
+        .review-table input.name { width: 11rem; padding: 0.25rem; }
+        .review-table select { padding: 0.25rem; min-width: 7.5rem; }
+        .review-table tr.excluded td { opacity: 0.45; }
+        .review-table td.muted { color: var(--text-secondary); font-family: monospace; white-space: nowrap; }
+        .review-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; gap: 1rem; flex-wrap: wrap; }
         .upload-zone {
             border: 3px dashed var(--border);
             border-radius: 12px;
@@ -520,9 +532,9 @@
                 
                 <div class="upload-zone" id="uploadZone">
                     <div class="upload-icon">📁</div>
-                    <h3>Drop PDF floor plans here</h3>
-                    <p style="color: var(--text-secondary); margin-top: 0.5rem;">or click to browse (supports multiple files)</p>
-                    <input type="file" id="fileInput" accept=".pdf" multiple />
+                    <h3>Drop PDF floor plans or scanned images here</h3>
+                    <p style="color: var(--text-secondary); margin-top: 0.5rem;">or click to browse (one file per floor)</p>
+                    <input type="file" id="fileInput" accept=".pdf,image/png,image/jpeg" multiple />
                 </div>
                 
                 <div id="uploadedFiles" style="margin-top: 1.5rem; display: none;">
@@ -530,10 +542,6 @@
                     <div id="filesList"></div>
                 </div>
                 
-                <div id="extractedInfo" style="display: none; margin-top: 1.5rem;">
-                    <h3 style="margin-bottom: 1rem; color: var(--primary);">📊 Extracted Data</h3>
-                    <div id="extractedRooms" class="room-list"></div>
-                </div>
             </div>
             
             <!-- Manual Input Section -->
@@ -638,10 +646,10 @@
                         <label>Location/Climate Zone</label>
                         <select id="location">
                             <optgroup label="Hot & Dry Climate">
-                                <option value="ahmedabad">Ahmedabad (Hot-Dry: 111°F summer)</option>
+                                <option value="ahmedabad">Ahmedabad (Hot-Dry: 113°F summer)</option>
                                 <option value="delhi">Delhi (Hot-Dry: 113°F summer)</option>
                                 <option value="jaipur">Jaipur (Hot-Dry: 111°F summer)</option>
-                                <option value="rajkot">Rajkot (Hot-Dry: 111°F summer)</option>
+                                <option value="rajkot">Rajkot (Hot-Dry: 113°F summer)</option>
                                 <option value="jodhpur">Jodhpur (Hot-Dry: 113°F summer)</option>
                                 <option value="nagpur">Nagpur (Hot-Dry: 113°F summer)</option>
                             </optgroup>
@@ -705,6 +713,27 @@
         </div>
         
         <!-- Results Section -->
+        <div class="card review-card" id="reviewSection" style="display: none;">
+            <div class="card-header">
+                <div class="card-icon">🔎</div>
+                <h2 class="card-title">Check rooms read from the drawing</h2>
+            </div>
+            <p class="review-help">A floor plan does not show glass areas or which walls face outside, so set them here. Each room is taken as a corner room: pick which corner, the glass as a percentage of the external walls, and what is above it. Untick rooms that are not air-conditioned.</p>
+            <div class="review-scroll">
+                <table class="review-table">
+                    <thead><tr>
+                        <th>AC</th><th>Room</th><th>Floor</th><th>Length ft</th><th>Width ft</th><th>Height ft</th><th>People</th>
+                        <th>External walls</th><th>Glass %</th><th>Above</th><th>Equipment W</th><th>From drawing</th>
+                    </tr></thead>
+                    <tbody id="reviewBody"></tbody>
+                </table>
+            </div>
+            <div class="review-actions">
+                <span id="reviewCount"></span>
+                <button class="btn btn-primary" onclick="calculateReviewedRooms()">🔥 Calculate selected rooms</button>
+            </div>
+        </div>
+
         <div id="resultsSection" style="display: none;">
             <div class="results-panel">
                 <h2 style="margin-bottom: 2rem; font-size: 2rem;">🎯 Heat Load Calculation Results</h2>
@@ -787,6 +816,7 @@
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
     <script src="src/engine.js"></script>
+    <script src="src/drawing.js"></script>
     <script src="src/report.js"></script>
     <script>
         // PDF.js 3.4.120 - tested working version
@@ -820,7 +850,7 @@
         uploadZone.addEventListener('drop', (e) => {
             e.preventDefault();
             uploadZone.classList.remove('dragging');
-            const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf' || f.type.startsWith('image/'));
             if (files.length > 0) {
                 handleMultiplePDFUpload(files);
             }
@@ -833,290 +863,260 @@
             }
         });
         
-        // Handle multiple PDF uploads
-        async function handleMultiplePDFUpload(files) {
-            const uploadedFilesDiv = document.getElementById('uploadedFiles');
-            const filesList = document.getElementById('filesList');
-            
-            uploadedFilesDiv.style.display = 'block';
-            
-            for (const file of files) {
-                const fileId = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-                
-                // Add to uploaded files list
-                uploadedFiles.push({
-                    id: fileId,
-                    name: file.name,
-                    file: file
+        // ------------------------------------------------------------------
+        // Drawing reading: PDF text layer, or OCR for scanned pages and images,
+        // then a review table before anything is calculated.
+        // ------------------------------------------------------------------
+        let reviewRooms = [];
+        const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        let tesseractLoading = null;
+
+        function loadTesseract() {
+            if (window.Tesseract) return Promise.resolve(window.Tesseract);
+            if (!tesseractLoading) {
+                tesseractLoading = new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = TESSERACT_URL;
+                    script.onload = () => resolve(window.Tesseract);
+                    script.onerror = () => reject(new Error('Could not load the OCR engine (Tesseract.js). Check your internet connection.'));
+                    document.head.appendChild(script);
                 });
-                
-                // Create file item in UI
+            }
+            return tesseractLoading;
+        }
+
+        async function ocrItems(source, setStatus) {
+            const Tesseract = await loadTesseract();
+            setStatus('Reading scanned drawing (OCR)… this can take a minute');
+            const { data } = await Tesseract.recognize(source, 'eng', {
+                logger: m => { if (m.status === 'recognizing text') setStatus(`OCR ${Math.round(m.progress * 100)}%`); }
+            });
+            return window.ThermalScan.drawing.fromOcrWords(data.words);
+        }
+
+        async function readDrawingFile(file, setStatus) {
+            const drawing = window.ThermalScan.drawing;
+            const results = [];
+            if (file.type.startsWith('image/')) {
+                const items = await ocrItems(file, setStatus);
+                results.push({ items, ocr: true });
+            } else {
+                const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    setStatus(`Reading page ${i} of ${pdf.numPages}`);
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 1 });
+                    let items = drawing.fromPdfTextContent(await page.getTextContent(), viewport);
+                    let ocr = false;
+                    if (drawing.needsOcr(items)) {
+                        const scale = Math.min(3, 4000 / Math.max(viewport.width, viewport.height));
+                        const vp = page.getViewport({ scale });
+                        const canvas = document.createElement('canvas');
+                        canvas.width = vp.width;
+                        canvas.height = vp.height;
+                        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                        items = await ocrItems(canvas, setStatus);
+                        ocr = true;
+                    }
+                    results.push({ items, ocr });
+                }
+            }
+            return results;
+        }
+
+        async function handleMultiplePDFUpload(files) {
+            const drawing = window.ThermalScan.drawing;
+            const filesList = document.getElementById('filesList');
+            document.getElementById('uploadedFiles').style.display = 'block';
+
+            for (const file of files) {
+                const fileId = Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+                uploadedFiles.push({ id: fileId, name: file.name, file });
                 const fileItem = document.createElement('div');
                 fileItem.className = 'file-item';
                 fileItem.id = `file-${fileId}`;
                 fileItem.innerHTML = `
                     <div class="file-info">
-                        <div class="file-name">📄 ${file.name}</div>
+                        <div class="file-name"></div>
                         <div class="file-status" id="status-${fileId}">Processing...</div>
                     </div>
-                    <button class="file-remove" onclick="removeFile('${fileId}')">Remove</button>
-                `;
+                    <button class="file-remove" onclick="removeFile('${fileId}')">Remove</button>`;
+                fileItem.querySelector('.file-name').textContent = '📄 ' + file.name;
                 filesList.appendChild(fileItem);
-                
-                // Process PDF with pdfjsLib
+                const statusEl = document.getElementById(`status-${fileId}`);
+                const setStatus = (msg) => { statusEl.textContent = msg; };
+
                 try {
-                    const arrayBuffer = await file.arrayBuffer();
-                    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-                    const pdf = await loadingTask.promise;
-                    
-                    let fullText = '';
-                    for (let i = 1; i <= pdf.numPages; i++) {
-                        const page = await pdf.getPage(i);
-                        const textContent = await page.getTextContent();
-                        const pageText = textContent.items.map(item => item.str).join(' ');
-                        fullText += pageText + ' ';
-                    }
-                    
-                    const extractedData = parseFloorPlan(fullText);
-                    
-                    // Detect floor number from filename
-                    const detectedFloor = detectFloorFromFilename(file.name);
-                    extractedData.detectedFloor = detectedFloor;
-                    extractedData.fileName = file.name;
-                    
-                    allExtractedData[fileId] = extractedData;
-                    
-                    document.getElementById(`status-${fileId}`).innerHTML = `
-                        ✅ Extracted ${extractedData.rooms.length} room(s) | 
-                        Detected: <strong>${detectedFloor}</strong>
-                    `;
-                    
-                    // Display extracted rooms
-                    displayExtractedDataForFile(fileId, extractedData);
-                    
-                    // Auto-calculate for all extracted rooms if this is the last file
-                    setTimeout(() => {
-                        autoCalculateAllRooms();
-                    }, 500);
+                    const pages = await readDrawingFile(file, setStatus);
+                    let found = 0;
+                    let ocrUsed = false;
+                    const unmatched = [];
+                    pages.forEach((p) => {
+                        const result = drawing.extractRooms(p.items, { ocr: p.ocr });
+                        const floor = drawing.detectFloorFromName(file.name) || result.floor || 'ground';
+                        ocrUsed = ocrUsed || p.ocr;
+                        unmatched.push(...result.unmatchedLabels.filter(l => drawing.classify(l)?.conditioned));
+                        result.rooms.forEach((r) => {
+                            found++;
+                            reviewRooms.push({
+                                fileId,
+                                include: r.conditioned,
+                                name: r.name,
+                                type: r.type,
+                                floor,
+                                length: r.length,
+                                width: r.width,
+                                height: 12,
+                                occupants: r.occupants,
+                                equipmentWatts: r.equipmentWatts,
+                                facing: 'west',
+                                windowToWallRatio: r.windowToWallRatio,
+                                above: 'auto',
+                                sizeText: r.sizeText
+                            });
+                        });
+                    });
+                    allExtractedData[fileId] = { fileName: file.name, rooms: reviewRooms.filter(r => r.fileId === fileId) };
+                    statusEl.textContent = `✅ ${found} room(s) found${ocrUsed ? ' (OCR)' : ''}` +
+                        (unmatched.length ? ` · labels without a size: ${unmatched.join(', ')}` : '');
                 } catch (error) {
-                    console.error('Error processing PDF:', error);
-                    document.getElementById(`status-${fileId}`).innerHTML = `
-                        ⚠️ Error: ${error.message}
-                    `;
+                    console.error('Error reading drawing:', error);
+                    statusEl.textContent = `⚠️ ${error.message}`;
                 }
+                renderReviewTable();
             }
-            
             updateUploadZoneStatus();
         }
-        
-        function detectFloorFromFilename(filename) {
-            const lower = filename.toLowerCase();
-            
-            if (lower.includes('ground') || lower.includes('g.f') || lower.includes('gf') || lower.includes('_g_') || lower.includes('r00')) {
-                return 'Ground Floor';
-            } else if (lower.includes('first') || lower.includes('1st') || lower.includes('f.f') || lower.includes('ff') || lower.includes('_1_') || lower.includes('_01')) {
-                return 'First Floor';
-            } else if (lower.includes('second') || lower.includes('2nd') || lower.includes('_2_') || lower.includes('_02')) {
-                return 'Second Floor';
-            } else if (lower.includes('third') || lower.includes('3rd') || lower.includes('_3_') || lower.includes('_03')) {
-                return 'Third Floor';
-            } else if (lower.includes('fourth') || lower.includes('4th') || lower.includes('_4_')) {
-                return 'Fourth Floor';
-            } else if (lower.includes('basement') || lower.includes('b.f') || lower.includes('_b_')) {
-                return 'Basement';
-            } else if (lower.includes('terrace') || lower.includes('penthouse') || lower.includes('roof')) {
-                return 'Terrace/Penthouse';
-            }
-            
-            return 'Unknown Floor';
-        }
-        
+
         function updateUploadZoneStatus() {
-            const totalFiles = uploadedFiles.length;
-            uploadZone.innerHTML = `
-                <div class="upload-icon">✅</div>
-                <h3>${totalFiles} file(s) uploaded</h3>
-                <p style="color: var(--success); margin-top: 0.5rem;">Click to add more files</p>
-            `;
+            uploadZone.querySelector('h3').textContent = `${uploadedFiles.length} file(s) uploaded`;
+            uploadZone.querySelector('p').textContent = 'Click or drop to add more floors';
         }
-        
+
         window.removeFile = function(fileId) {
-            // Remove from arrays
             uploadedFiles = uploadedFiles.filter(f => f.id !== fileId);
             delete allExtractedData[fileId];
-            
-            // Remove from DOM
+            reviewRooms = reviewRooms.filter(r => r.fileId !== fileId);
             document.getElementById(`file-${fileId}`).remove();
-            
-            // Update status
             if (uploadedFiles.length === 0) {
                 document.getElementById('uploadedFiles').style.display = 'none';
-                uploadZone.innerHTML = `
-                    <div class="upload-icon">📁</div>
-                    <h3>Drop PDF floor plans here</h3>
-                    <p style="color: var(--text-secondary); margin-top: 0.5rem;">or click to browse (supports multiple files)</p>
-                `;
+                uploadZone.querySelector('h3').textContent = 'Drop PDF floor plans or scanned images here';
+                uploadZone.querySelector('p').textContent = 'or click to browse (one file per floor)';
             } else {
                 updateUploadZoneStatus();
             }
+            renderReviewTable();
         };
-        
-        function displayExtractedDataForFile(fileId, data) {
-            const extractedInfo = document.getElementById('extractedInfo');
-            extractedInfo.style.display = 'block';
-            
-            const extractedRooms = document.getElementById('extractedRooms');
-            
-            if (data.rooms.length > 0) {
-                const fileSection = document.createElement('div');
-                fileSection.id = `extracted-${fileId}`;
-                fileSection.innerHTML = `
-                    <div style="background: var(--primary); color: white; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 0.5rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
-                        <span>${data.fileName} - ${data.detectedFloor}</span>
-                        <span style="background: rgba(255,255,255,0.2); padding: 0.25rem 0.75rem; border-radius: 6px; font-size: 0.875rem;">${data.rooms.length} room(s)</span>
-                    </div>
-                    ${data.rooms.map((room, idx) => `
-                        <div class="room-item">
-                            <div class="room-name">${room.name}</div>
-                            <div class="room-details">
-                                ${room.length}' × ${room.width}' | Area: ${room.area.toFixed(1)} sq.ft
-                            </div>
-                        </div>
-                    `).join('')}
-                    <button class="btn btn-primary" style="width: 100%; margin-top: 0.75rem; padding: 0.75rem;" onclick="autoCalculateAllRooms()">
-                        🔥 Calculate All Rooms from All Floors
-                    </button>
-                `;
-                extractedRooms.appendChild(fileSection);
-            }
+
+        const FACING_OPTIONS = [
+            ['west', 'W + S corner'], ['north', 'N + W corner'], ['east', 'E + N corner'], ['south', 'S + E corner'],
+            ['northwest', 'NW + SW corner'], ['southwest', 'SW + SE corner'], ['northeast', 'NE + NW corner'], ['southeast', 'SE + NE corner'],
+            ['internal', 'No external wall']
+        ];
+        const ABOVE_OPTIONS = [
+            ['auto', 'Auto (roof on top floor)'], ['conditioned', 'AC room above'], ['roof_exposed', 'Roof – exposed'],
+            ['roof_insulated', 'Roof – insulated'], ['unconditioned', 'Non-AC space above']
+        ];
+
+        function options(list, selected) {
+            return list.map(([v, label]) => `<option value="${v}"${v === selected ? ' selected' : ''}>${label}</option>`).join('');
         }
-        
-        function parseFloorPlan(text) {
-            const rooms = [];
-            
-            // Pattern matching for room dimensions
-            const roomPatterns = [
-                /(?:Bedroom|Living Room|Kitchen|Dining|Office|Study|Hall)\s*(\d+(?:'|"|ft)?[\s\d"'x×]+)/gi,
-                /(\d+(?:'|")?\s*x\s*\d+(?:'|")?)/gi
-            ];
-            
-            // Extract TR values
-            const trPattern = /(\d+\.?\d*)\s*TR/gi;
-            const trMatches = [...text.matchAll(trPattern)];
-            
-            // Extract room names and dimensions
-            const bedroomMatch = text.match(/Bedroom\s*(\d+['"]?\s*\d*['"]?\s*x\s*\d+['"]?\s*\d*['"]?)/i);
-            const livingMatch = text.match(/Living\s*Room\s*(\d+['"]?\s*\d*['"]?\s*x\s*\d+['"]?\s*\d*['"]?)/i);
-            
-            if (bedroomMatch) {
-                const dims = parseDimensions(bedroomMatch[1]);
-                if (dims) {
-                    rooms.push({
-                        name: 'Bedroom',
-                        length: dims.length,
-                        width: dims.width,
-                        area: dims.length * dims.width
-                    });
+
+        function renderReviewTable() {
+            const section = document.getElementById('reviewSection');
+            const body = document.getElementById('reviewBody');
+            if (reviewRooms.length === 0) {
+                section.style.display = 'none';
+                body.innerHTML = '';
+                return;
+            }
+            section.style.display = 'block';
+            const floorOpts = Object.entries(FLOOR_NAMES);
+            body.innerHTML = reviewRooms.map((r, i) => `
+                <tr class="${r.include ? '' : 'excluded'}">
+                    <td><input type="checkbox" data-i="${i}" data-k="include" ${r.include ? 'checked' : ''}></td>
+                    <td><input type="text" data-i="${i}" data-k="name" class="name"></td>
+                    <td><select data-i="${i}" data-k="floor">${options(floorOpts, r.floor)}</select></td>
+                    <td><input type="number" step="0.25" min="1" data-i="${i}" data-k="length" value="${r.length}"></td>
+                    <td><input type="number" step="0.25" min="1" data-i="${i}" data-k="width" value="${r.width}"></td>
+                    <td><input type="number" step="0.5" min="7" data-i="${i}" data-k="height" value="${r.height}"></td>
+                    <td><input type="number" step="1" min="0" data-i="${i}" data-k="occupants" value="${r.occupants}"></td>
+                    <td><select data-i="${i}" data-k="facing">${options(FACING_OPTIONS, r.facing)}</select></td>
+                    <td><input type="number" step="5" min="0" max="100" data-i="${i}" data-k="glassPct" value="${Math.round(r.windowToWallRatio * 100)}"></td>
+                    <td><select data-i="${i}" data-k="above">${options(ABOVE_OPTIONS, r.above)}</select></td>
+                    <td><input type="number" step="50" min="0" data-i="${i}" data-k="equipmentWatts" value="${r.equipmentWatts}"></td>
+                    <td class="muted"></td>
+                </tr>`).join('');
+            // Text from the drawing goes in as values, never as HTML.
+            body.querySelectorAll('input.name').forEach(el => { el.value = reviewRooms[+el.dataset.i].name; });
+            body.querySelectorAll('td.muted').forEach((el, i) => { el.textContent = reviewRooms[i].sizeText || ''; });
+            document.getElementById('reviewCount').textContent =
+                `${reviewRooms.filter(r => r.include).length} of ${reviewRooms.length} rooms selected for air conditioning`;
+        }
+
+        document.getElementById('reviewBody').addEventListener('change', (e) => {
+            const el = e.target;
+            const r = reviewRooms[+el.dataset.i];
+            if (!r) return;
+            const k = el.dataset.k;
+            if (k === 'include') r.include = el.checked;
+            else if (k === 'glassPct') r.windowToWallRatio = Math.max(0, Math.min(100, parseFloat(el.value) || 0)) / 100;
+            else if (['length', 'width', 'height', 'occupants', 'equipmentWatts'].includes(k)) r[k] = parseFloat(el.value) || 0;
+            else r[k] = el.value;
+            if (k === 'include') el.closest('tr').classList.toggle('excluded', !r.include);
+            if (k === 'include') renderReviewTable();
+        });
+
+        function calculateReviewedRooms() {
+            const selected = reviewRooms.filter(r => r.include);
+            if (selected.length === 0) {
+                alert('Tick at least one room to air-condition.');
+                return;
+            }
+            const order = ['basement', 'ground', 'first', 'second', 'third', 'fourth', 'terrace'];
+            const topFloor = selected.map(r => r.floor).sort((a, b) => order.indexOf(a) - order.indexOf(b)).pop();
+            const city = document.getElementById('location').value;
+            const results = [];
+            const errors = [];
+            selected.forEach((r) => {
+                const room = {
+                    name: r.name,
+                    floor: FLOOR_NAMES[r.floor] || r.floor,
+                    length: r.length,
+                    width: r.width,
+                    height: r.height,
+                    occupants: r.occupants,
+                    equipmentWatts: r.equipmentWatts,
+                    kitchenWatts: r.type === 'kitchen' ? 1000 : 0,
+                    facing: r.facing === 'internal' ? 'west' : r.facing,
+                    windowToWallRatio: r.facing === 'internal' ? 0 : r.windowToWallRatio,
+                    above: r.above === 'auto' ? (r.floor === topFloor ? 'roof_exposed' : 'conditioned') : r.above,
+                    below: r.floor === 'ground' || r.floor === 'basement' ? 'ground' : 'conditioned'
+                };
+                if (r.facing === 'internal') {
+                    const L = Math.max(r.length, r.width);
+                    const W = Math.min(r.length, r.width);
+                    room.walls = [L, W, L, W].map(length => ({ length, type: 'partition_unconditioned' }));
+                    room.windows = [];
                 }
-            }
-            
-            if (livingMatch) {
-                const dims = parseDimensions(livingMatch[1]);
-                if (dims) {
-                    rooms.push({
-                        name: 'Living Room',
-                        length: dims.length,
-                        width: dims.width,
-                        area: dims.length * dims.width
-                    });
+                try {
+                    results.push(runEngine({ floorNumber: r.floor, room }, city));
+                } catch (err) {
+                    errors.push(`${r.name}: ${err.message}`);
                 }
-            }
-            
-            // Extract TR information
-            const extractedTR = trMatches.map(m => parseFloat(m[1]));
-            
-            return {
-                rooms: rooms,
-                trValues: extractedTR,
-                rawText: text
-            };
-        }
-        
-        function parseDimensions(dimStr) {
-            // Parse dimensions like "16'0" x 20'0"" or "16 x 20"
-            const cleanDim = dimStr.replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
-            const parts = cleanDim.split(/[x×]/i);
-            
-            if (parts.length >= 2) {
-                const length = parseFloat(parts[0].trim());
-                const width = parseFloat(parts[1].trim());
-                
-                if (!isNaN(length) && !isNaN(width)) {
-                    return { length, width };
-                }
-            }
-            
-            return null;
-        }
-        
-        function displayExtractedData(data) {
-            const extractedInfo = document.getElementById('extractedInfo');
-            const extractedRooms = document.getElementById('extractedRooms');
-            
-            if (data.rooms.length > 0) {
-                extractedInfo.style.display = 'block';
-                extractedRooms.innerHTML = data.rooms.map((room, idx) => `
-                    <div class="room-item">
-                        <div class="room-name">${room.name}</div>
-                        <div class="room-details">
-                            ${room.length}' × ${room.width}' | Area: ${room.area.toFixed(1)} sq.ft
-                        </div>
-                        <button class="btn btn-secondary" style="margin-top: 0.5rem; padding: 0.5rem 1rem; font-size: 0.875rem;" onclick="useExtractedRoom(${idx})">
-                            Use This Data
-                        </button>
-                    </div>
-                `).join('');
-                
-                uploadZone.innerHTML = `
-                    <div class="upload-icon">✅</div>
-                    <h3>Floor plan analyzed successfully!</h3>
-                    <p style="color: var(--success); margin-top: 0.5rem;">Found ${data.rooms.length} room(s)</p>
-                `;
-                
-                // Store extracted data
-                window.extractedData = data;
-            } else {
-                uploadZone.innerHTML = `
-                    <div class="upload-icon">⚠️</div>
-                    <h3>Could not extract room data</h3>
-                    <p style="color: var(--warning); margin-top: 0.5rem;">Please enter details manually</p>
-                `;
+            });
+            if (errors.length) alert('Some rooms were skipped:\n' + errors.join('\n'));
+            rooms = results;
+            if (rooms.length > 0) {
+                document.getElementById('resultsSection').style.display = 'block';
+                updateOverallSummary();
             }
         }
-        
-        window.useExtractedRoom = function(fileId, idx, detectedFloor) {
-            const room = allExtractedData[fileId].rooms[idx];
-            document.getElementById('roomName').value = room.name;
-            document.getElementById('roomLength').value = room.length;
-            document.getElementById('roomWidth').value = room.width;
-            
-            // Set floor based on detected floor
-            const floorSelect = document.getElementById('floorNumber');
-            const floorMap = {
-                'Ground Floor': 'ground',
-                'First Floor': 'first',
-                'Second Floor': 'second',
-                'Third Floor': 'third',
-                'Fourth Floor': 'fourth',
-                'Basement': 'basement',
-                'Terrace/Penthouse': 'terrace'
-            };
-            floorSelect.value = floorMap[detectedFloor] || 'ground';
-            
-            // Scroll to manual input
-            document.getElementById('manualInputs').scrollIntoView({ behavior: 'smooth' });
-        };
-        
+        window.calculateReviewedRooms = calculateReviewedRooms;
+        // Kept for the old button name.
+        const autoCalculateAllRooms = calculateReviewedRooms;
+
+
         // Heat Load Calculation based on Indian Standards
         document.getElementById('calculateBtn').addEventListener('click', calculateHeatLoad);
         
@@ -1471,163 +1471,6 @@
             }
         };
         
-        // Auto-calculate all extracted rooms from PDFs
-        function autoCalculateAllRooms() {
-            if (Object.keys(allExtractedData).length === 0) return;
-            
-            let totalRoomsToCalculate = 0;
-            let calculatedRooms = 0;
-            
-            // Count total rooms
-            Object.values(allExtractedData).forEach(fileData => {
-                totalRoomsToCalculate += fileData.rooms.length;
-            });
-            
-            if (totalRoomsToCalculate === 0) return;
-            
-            // Clear existing rooms array
-            rooms = [];
-
-            // The highest floor uploaded gets the roof.
-            const floorOrder = ['basement', 'ground', 'first', 'second', 'third', 'fourth', 'terrace'];
-            const topFloor = Object.values(allExtractedData)
-                .map(d => detectFloorValue(d.detectedFloor))
-                .sort((x, y) => floorOrder.indexOf(x) - floorOrder.indexOf(y))
-                .pop();
-            
-            // Process each file's rooms
-            Object.entries(allExtractedData).forEach(([fileId, fileData]) => {
-                fileData.rooms.forEach((room, idx) => {
-                    // Intelligent occupant estimation based on room type and area
-                    let estimatedOccupants = 2;  // Default
-                    let equipmentWatts = 100;     // Default equipment watts (not W/sqft)
-                    
-                    const roomNameLower = room.name.toLowerCase();
-                    const roomArea = room.area;
-                    
-                    // Room-specific estimates matching professional methodology
-                    if (roomNameLower.includes('living') || roomNameLower.includes('drawing')) {
-                        estimatedOccupants = Math.max(10, Math.floor(roomArea / 60));  // ~10-13 for large living areas
-                        equipmentWatts = 200;
-                    } else if (roomNameLower.includes('dining')) {
-                        estimatedOccupants = Math.max(8, Math.floor(roomArea / 50));
-                        equipmentWatts = 200;
-                    } else if (roomNameLower.includes('master') || roomNameLower.includes('parent')) {
-                        estimatedOccupants = 2;
-                        equipmentWatts = 100;
-                    } else if (roomNameLower.includes('bedroom') || roomNameLower.includes('bed')) {
-                        estimatedOccupants = 2;
-                        equipmentWatts = 100;
-                    } else if (roomNameLower.includes('kitchen')) {
-                        estimatedOccupants = 4;
-                        equipmentWatts = 100;  // Kitchen equipment calculated separately
-                    } else if (roomNameLower.includes('theatre') || roomNameLower.includes('theater')) {
-                        estimatedOccupants = Math.max(10, Math.floor(roomArea / 50));
-                        equipmentWatts = 250;
-                    } else if (roomNameLower.includes('lounge')) {
-                        estimatedOccupants = 10;
-                        equipmentWatts = 250;
-                    } else if (roomNameLower.includes('gym')) {
-                        estimatedOccupants = 4;
-                        equipmentWatts = 100;
-                    } else if (roomNameLower.includes('dress')) {
-                        estimatedOccupants = 1;
-                        equipmentWatts = 50;
-                    } else if (roomNameLower.includes('guest')) {
-                        estimatedOccupants = 3;
-                        equipmentWatts = 100;
-                    }
-                    
-                    let windowToWallRatio = 0.15;
-                    if (roomNameLower.includes('living') || roomNameLower.includes('drawing')) {
-                        windowToWallRatio = 0.30;
-                    } else if (roomNameLower.includes('bedroom') || roomNameLower.includes('master')) {
-                        windowToWallRatio = 0.20;
-                    }
-                    const floorKey = detectFloorValue(fileData.detectedFloor);
-
-                    const roomData = {
-                        floorNumber: floorKey,
-                        roomName: room.name,
-                        length: room.length,
-                        width: room.width,
-                        height: 14.5,  // Professional uses 14.5' for main floors, 12' for some bedrooms
-                        occupants: estimatedOccupants,
-                        wallType: 'exposed_brick',  // 230 mm brick (U=0.41)
-                        windowToWallRatio,
-                        above: floorKey === topFloor ? 'roof_exposed' : 'conditioned',
-                        below: floorKey === 'ground' || floorKey === 'basement' ? 'ground' : 'conditioned',
-                        location: document.getElementById('location').value,
-                        lightingLoad: 1.0,          // Professional uses 1 W/sqft
-                        equipmentWatts,
-                        area: room.area
-                    };
-                    
-                    // Calculate heat load for this room
-                    try {
-                        rooms.push(calculateHeatLoadForRoom(roomData));
-                    } catch (err) {
-                        console.error(err);
-                        return;
-                    }
-                    calculatedRooms++;
-                });
-            });
-            
-            // Show overall summary
-            if (rooms.length > 0) {
-                document.getElementById('resultsSection').style.display = 'block';
-                updateOverallSummary();
-                
-                // Show success message
-                const statusMsg = document.createElement('div');
-                statusMsg.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #10B981; color: white; padding: 1rem 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 10000; animation: fadeInUp 0.3s ease;';
-                statusMsg.innerHTML = `✅ Calculated ${calculatedRooms} rooms from ${Object.keys(allExtractedData).length} floor(s)`;
-                document.body.appendChild(statusMsg);
-                
-                setTimeout(() => {
-                    statusMsg.style.animation = 'fadeOut 0.3s ease';
-                    setTimeout(() => statusMsg.remove(), 300);
-                }, 3000);
-            }
-        }
-        
-        function detectFloorValue(detectedFloor) {
-            const floorMap = {
-                'Ground Floor': 'ground',
-                'First Floor': 'first',
-                'Second Floor': 'second',
-                'Third Floor': 'third',
-                'Fourth Floor': 'fourth',
-                'Basement': 'basement',
-                'Terrace/Penthouse': 'terrace'
-            };
-            return floorMap[detectedFloor] || 'ground';
-        }
-        
-        function calculateHeatLoadForRoom(roomData) {
-            const room = {
-                name: roomData.roomName,
-                floor: FLOOR_NAMES[roomData.floorNumber] || roomData.floorNumber,
-                length: roomData.length,
-                width: roomData.width,
-                height: roomData.height,
-                area: roomData.area,
-                occupants: roomData.occupants,
-                wallConstruction: roomData.wallType,
-                // No wall/glass data from the drawing yet: the engine assumes a
-                // west/south corner room and flags it in the report.
-                facing: roomData.facing || 'west',
-                windowToWallRatio: roomData.windowToWallRatio,
-                above: roomData.above,
-                below: roomData.below,
-                lightingWattsPerSqft: roomData.lightingLoad,
-                equipmentWatts: roomData.equipmentWatts
-            };
-            return runEngine({ floorNumber: roomData.floorNumber, room }, roomData.location);
-        }
-
-
         // Export functionality
         document.getElementById('exportBtn').addEventListener('click', exportReport);
         
