@@ -1,0 +1,1217 @@
+{
+ "description": "Reference bungalow, Ahmedabad: 18 rooms from a consultant E-20 heat load sheet (summer case). Inputs are the sheet entries; expected values are the sheet results. Project and people names removed.",
+ "city": "ahmedabad",
+ "settings": {
+  "insideDBT": 75,
+  "insideRH": 55,
+  "adp": 52,
+  "bypassFactor": 0.1
+ },
+ "rooms": [
+  {
+   "sheet": 1,
+   "name": "Living Area",
+   "floor": "Ground Floor",
+   "height": 14.5,
+   "area": 672,
+   "occupants": 13,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 200,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.055,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 362.5,
+      "shading": 0.25
+     },
+     {
+      "orientation": "west",
+      "area": 333.5,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 696,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 43.5,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": 14.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 754,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 672,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 32.480000000000004,
+    "outsideAirCfm": 137.82
+   },
+   "expected": {
+    "roomSensibleSubtotal": 67191.66290792986,
+    "ersh": 70887.204367866,
+    "roomLatentSubtotal": 2722.5718176,
+    "erlh": 2858.70040848,
+    "outsideAirHeat": 6971.06459952,
+    "grandTotal": 80716.969375866,
+    "tr": 6.7264141146555,
+    "supplyCfm": 3170.835765247182
+   }
+  },
+  {
+   "sheet": 2,
+   "name": "Drawing Room",
+   "floor": "Ground Floor",
+   "height": 14.5,
+   "area": 528,
+   "occupants": 10,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 200,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 217.5,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 217.5,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 101.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 1015,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 528,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 25.52,
+    "outsideAirCfm": 106.68
+   },
+   "expected": {
+    "roomSensibleSubtotal": 37205.26627872808,
+    "ersh": 39065.52959266448,
+    "roomLatentSubtotal": 2101.7999424,
+    "erlh": 2206.88993952,
+    "outsideAirHeat": 5395.97425248,
+    "grandTotal": 46668.393784664484,
+    "tr": 3.889032815388707,
+    "supplyCfm": 1747.429307240315
+   }
+  },
+  {
+   "sheet": 3,
+   "name": "Dining",
+   "floor": "Ground Floor",
+   "height": 14.5,
+   "area": 499.6875,
+   "occupants": 12,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 200,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [],
+    "glassArea": 0,
+    "walls": [],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 1363,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 499.6875,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 24.1515625,
+    "outsideAirCfm": 119.98125
+   },
+   "expected": {
+    "roomSensibleSubtotal": 32755.239971875,
+    "ersh": 34393.00197046875,
+    "roomLatentSubtotal": 2431.3216185,
+    "erlh": 2552.887699425,
+    "outsideAirHeat": 6068.763927450002,
+    "grandTotal": 43014.65359734376,
+    "tr": 3.584554466445313,
+    "supplyCfm": 1538.423777530361
+   }
+  },
+  {
+   "sheet": 4,
+   "name": "Parents Bed Room",
+   "floor": "Ground Floor",
+   "height": 12,
+   "area": 504,
+   "occupants": 2,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "west",
+      "area": 237.5,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 237.5,
+    "walls": [
+     {
+      "orientation": "south",
+      "area": 261,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": 168.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 667,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 504,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 20.160000000000004,
+    "outsideAirCfm": 45.239999999999995
+   },
+   "expected": {
+    "roomSensibleSubtotal": 42726.18667125481,
+    "ersh": 44862.49600481755,
+    "roomLatentSubtotal": 638.1748032,
+    "erlh": 670.08354336,
+    "outsideAirHeat": 2288.2815446399995,
+    "grandTotal": 47820.86109281755,
+    "tr": 3.985071757734796,
+    "supplyCfm": 2006.7317948120215
+   }
+  },
+  {
+   "sheet": 5,
+   "name": "Kitchen",
+   "floor": "Ground Floor",
+   "height": 14.5,
+   "area": 501.1875,
+   "occupants": 4,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 300,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "south",
+      "area": 98,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 98,
+    "walls": [
+     {
+      "orientation": "south",
+      "area": 260.875,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 962.4375,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 250.59375,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 24.224062500000002,
+    "outsideAirCfm": 60.07125
+   },
+   "expected": {
+    "roomSensibleSubtotal": 29506.273039255924,
+    "ersh": 30981.58669121872,
+    "roomLatentSubtotal": 1052.4303297000001,
+    "erlh": 1105.0518461850002,
+    "outsideAirHeat": 3038.46005169,
+    "grandTotal": 35125.09858909372,
+    "tr": 2.9270915490911436,
+    "supplyCfm": 1385.8287122570548
+   }
+  },
+  {
+   "sheet": 6,
+   "name": "Guest Bed room",
+   "floor": "Ground Floor",
+   "height": 12,
+   "area": 346.5,
+   "occupants": 3,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 156.75,
+      "shading": 0.25
+     },
+     {
+      "orientation": "east",
+      "area": 57,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 213.75,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 147.75,
+      "u": 0.41
+     },
+     {
+      "orientation": "east",
+      "area": 182.25,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 633,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [],
+    "floor": [
+     {
+      "area": 346.5,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "infiltrationCfm": 13.860000000000001,
+    "outsideAirCfm": 43.29
+   },
+   "expected": {
+    "roomSensibleSubtotal": 28504.341465129317,
+    "ersh": 29929.558538385783,
+    "roomLatentSubtotal": 722.0860272,
+    "erlh": 758.19032856,
+    "outsideAirHeat": 2189.64871944,
+    "grandTotal": 32877.397586385785,
+    "tr": 2.7397831321988155,
+    "supplyCfm": 1338.7707344062346
+   }
+  },
+  {
+   "sheet": 7,
+   "name": "Master Bed Room",
+   "floor": "First Floor",
+   "height": 14.5,
+   "area": 656.625,
+   "occupants": 2,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.075,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "south",
+      "area": 95,
+      "shading": 0.52
+     },
+     {
+      "orientation": "west",
+      "area": 123.5,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 218.5,
+    "walls": [
+     {
+      "orientation": "south",
+      "area": 274.75,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": 249.875,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 743.125,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 656.625,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 31.736875,
+    "outsideAirCfm": 54.3975
+   },
+   "expected": {
+    "roomSensibleSubtotal": 48849.84808260442,
+    "ersh": 51292.34048673464,
+    "roomLatentSubtotal": 794.1427278,
+    "erlh": 853.703432385,
+    "outsideAirHeat": 2751.4764660600003,
+    "grandTotal": 54897.52038517964,
+    "tr": 4.574793365431637,
+    "supplyCfm": 2294.343374786842
+   }
+  },
+  {
+   "sheet": 8,
+   "name": "Master Bed Room Dress",
+   "floor": "First Floor",
+   "height": 14.5,
+   "area": 352.75,
+   "occupants": 1,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 50,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.075,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "south",
+      "area": 36,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 36,
+    "walls": [
+     {
+      "orientation": "south",
+      "area": 210.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 848.25,
+      "td": 31,
+      "u": 0.2
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 352.75,
+      "td": 31,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 17.049583333333334,
+    "outsideAirCfm": 28.665
+   },
+   "expected": {
+    "roomSensibleSubtotal": 16660.3509420481,
+    "ersh": 17493.368489150504,
+    "roomLatentSubtotal": 413.6483172,
+    "erlh": 444.67194099,
+    "outsideAirHeat": 1449.9025304400002,
+    "grandTotal": 19387.942960580505,
+    "tr": 1.6156619133817087,
+    "supplyCfm": 782.4909862744008
+   }
+  },
+  {
+   "sheet": 9,
+   "name": "Daughter Bed Room-1",
+   "floor": "First Floor",
+   "height": 14.5,
+   "area": 480.9375,
+   "occupants": 2,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "east",
+      "area": 123.5,
+      "shading": 0.52
+     },
+     {
+      "orientation": "south",
+      "area": 66.5,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 190,
+    "walls": [
+     {
+      "orientation": "east",
+      "area": 170.125,
+      "u": 0.41
+     },
+     {
+      "orientation": "south",
+      "area": 277.875,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 638,
+      "td": 27,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 480.9375,
+      "td": 27,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 23.2453125,
+    "outsideAirCfm": 43.85625
+   },
+   "expected": {
+    "roomSensibleSubtotal": 29949.54903337884,
+    "ersh": 31447.026485047783,
+    "roomLatentSubtotal": 674.9667285,
+    "erlh": 708.7150649250001,
+    "outsideAirHeat": 2218.29017445,
+    "grandTotal": 34374.031724422784,
+    "tr": 2.8645026437018988,
+    "supplyCfm": 1406.6481698446853
+   }
+  },
+  {
+   "sheet": 10,
+   "name": "Daughter Bed Room -2",
+   "floor": "First Floor",
+   "height": 14.5,
+   "area": 536.5,
+   "occupants": 2,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 275.5,
+      "shading": 0.25
+     },
+     {
+      "orientation": "west",
+      "area": 114,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 389.5,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 145,
+      "u": 0.41
+     },
+     {
+      "orientation": "east",
+      "area": 271.875,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": 157.875,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 362.5,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 536.5,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 25.930833333333336,
+    "outsideAirCfm": 47.19
+   },
+   "expected": {
+    "roomSensibleSubtotal": 42429.80619545787,
+    "ersh": 44551.29650523077,
+    "roomLatentSubtotal": 712.6570392000001,
+    "erlh": 748.2898911600001,
+    "outsideAirHeat": 2386.91436984,
+    "grandTotal": 47686.50076623077,
+    "tr": 3.973875063852564,
+    "supplyCfm": 1992.8116168022352
+   }
+  },
+  {
+   "sheet": 11,
+   "name": "Daughter Bed Room -2 Draess",
+   "floor": "First Floor",
+   "height": 14.5,
+   "area": 350.625,
+   "occupants": 1,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [],
+    "glassArea": 0,
+    "walls": [
+     {
+      "orientation": "east",
+      "area": 239.25,
+      "u": 0.41
+     }
+    ],
+    "roof": [],
+    "partitions": [
+     {
+      "area": 855.5,
+      "td": 31,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 350.625,
+      "td": 31,
+      "u": 0.2
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 16.946875,
+    "outsideAirCfm": 28.537499999999998
+   },
+   "expected": {
+    "roomSensibleSubtotal": 19415.289056249996,
+    "ersh": 20386.053509062494,
+    "roomLatentSubtotal": 412.206843,
+    "erlh": 432.81718515,
+    "outsideAirHeat": 1443.4534611000001,
+    "grandTotal": 22262.324155312497,
+    "tr": 1.8551936796093749,
+    "supplyCfm": 911.8828730122783
+   }
+  },
+  {
+   "sheet": 12,
+   "name": "Lounge",
+   "floor": "Second Floor",
+   "height": 14.5,
+   "area": 668.25,
+   "occupants": 10,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 250,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 166.25,
+      "shading": 0.52
+     },
+     {
+      "orientation": "west",
+      "area": 337.125,
+      "shading": 0.25
+     }
+    ],
+    "glassArea": 503.375,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 312.25,
+      "u": 0.41
+     },
+     {
+      "orientation": "south",
+      "area": 478.5,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": -43.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 668.25,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 372,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 668.25,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 32.298750000000005,
+    "outsideAirCfm": 115.095
+   },
+   "expected": {
+    "roomSensibleSubtotal": 66085.74828640689,
+    "ersh": 69390.03570072723,
+    "roomLatentSubtotal": 2196.9372396,
+    "erlh": 2306.78410158,
+    "outsideAirHeat": 5821.61282892,
+    "grandTotal": 77518.43263122722,
+    "tr": 6.459869385935601,
+    "supplyCfm": 3103.8663312187878
+   }
+  },
+  {
+   "sheet": 13,
+   "name": "Home Theatre",
+   "floor": "Second Floor",
+   "height": 14.5,
+   "area": 480.9375,
+   "occupants": 10,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 250,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [],
+    "glassArea": 0,
+    "walls": [
+     {
+      "orientation": "east",
+      "area": 293.625,
+      "u": 0.41
+     },
+     {
+      "orientation": "south",
+      "area": 344.375,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 480.9375,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 638,
+      "td": 27,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 480.9375,
+      "td": 27,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 23.2453125,
+    "outsideAirCfm": 103.85625
+   },
+   "expected": {
+    "roomSensibleSubtotal": 30465.730784375002,
+    "ersh": 31989.01732359375,
+    "roomLatentSubtotal": 2069.8755285,
+    "erlh": 2173.369304925,
+    "outsideAirHeat": 5253.146334450001,
+    "grandTotal": 39415.532962968755,
+    "tr": 3.284627746914063,
+    "supplyCfm": 1430.8918108603395
+   }
+  },
+  {
+   "sheet": 14,
+   "name": "Gym",
+   "floor": "Second Floor",
+   "height": 14.5,
+   "area": 286.35,
+   "occupants": 4,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 166.25,
+      "shading": 0.25
+     },
+     {
+      "orientation": "west",
+      "area": 156.75,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 323,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 87.5,
+      "u": 0.41
+     },
+     {
+      "orientation": "east",
+      "area": 253.75,
+      "u": 0.41
+     },
+     {
+      "orientation": "west",
+      "area": 82.5,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 286.35,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 250.125,
+      "td": 27,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 286.35,
+      "td": 27,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 13.840250000000003,
+    "outsideAirCfm": 47.181
+   },
+   "expected": {
+    "roomSensibleSubtotal": 40809.60874480653,
+    "ersh": 42850.08918204685,
+    "roomLatentSubtotal": 891.69728808,
+    "erlh": 936.282152484,
+    "outsideAirHeat": 2386.459141416,
+    "grandTotal": 46172.83047594685,
+    "tr": 3.847735872995571,
+    "supplyCfm": 1916.715386564987
+   }
+  },
+  {
+   "sheet": 15,
+   "name": "Home Theater",
+   "floor": "First Floor",
+   "height": 12,
+   "area": 589.5,
+   "occupants": 30,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 200,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [],
+    "glassArea": 0,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 393,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 589.5,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 1002,
+      "td": 33,
+      "u": 0.41
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 589.5,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 23.580000000000002,
+    "outsideAirCfm": 260.37
+   },
+   "expected": {
+    "roomSensibleSubtotal": 41203.578055,
+    "ersh": 43263.756957749996,
+    "roomLatentSubtotal": 5569.4583216,
+    "erlh": 5847.93123768,
+    "outsideAirHeat": 13169.75830632,
+    "grandTotal": 62281.44650175,
+    "tr": 5.1901205418125,
+    "supplyCfm": 1935.2190444511539
+   }
+  },
+  {
+   "sheet": 16,
+   "name": "Bed Room-06",
+   "floor": "First Floor",
+   "height": 12,
+   "area": 333.75,
+   "occupants": 3,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.1,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "west",
+      "area": 185.4,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 185.4,
+    "walls": [
+     {
+      "orientation": "west",
+      "area": 81.6,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 333.75,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 627,
+      "td": 33,
+      "u": 0.35
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 333.75,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 13.35,
+    "outsideAirCfm": 42.525
+   },
+   "expected": {
+    "roomSensibleSubtotal": 39260.70703942269,
+    "ersh": 43186.77774336496,
+    "roomLatentSubtotal": 714.763692,
+    "erlh": 750.5018766,
+    "outsideAirHeat": 2150.9543034,
+    "grandTotal": 46088.23392336496,
+    "tr": 3.8406861602804137,
+    "supplyCfm": 1931.7757086851386
+   }
+  },
+  {
+   "sheet": 17,
+   "name": "Bed Room-06 Bathroom",
+   "floor": "First Floor",
+   "height": 12,
+   "area": 240,
+   "occupants": 1,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 100,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "west",
+      "area": 48,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 48,
+    "walls": [
+     {
+      "orientation": "west",
+      "area": 144,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 240,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 552,
+      "td": 33,
+      "u": 0.35
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 240,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 9.6,
+    "outsideAirCfm": 21.9
+   },
+   "expected": {
+    "roomSensibleSubtotal": 20125.168526064128,
+    "ersh": 21131.426952367336,
+    "roomLatentSubtotal": 312.195792,
+    "erlh": 327.8055816,
+    "outsideAirHeat": 1107.7224984,
+    "grandTotal": 22566.955032367336,
+    "tr": 1.8805795860306114,
+    "supplyCfm": 945.2239645897001
+   }
+  },
+  {
+   "sheet": 18,
+   "name": "Maharaj Kitchen",
+   "floor": "Ground Floor",
+   "height": 12,
+   "area": 144,
+   "occupants": 2,
+   "lightingWattsPerSqft": 1,
+   "equipmentWatts": 300,
+   "kitchenWatts": 0,
+   "safety": {
+    "sensible": 0.05,
+    "latent": 0.05,
+    "outsideAir": 0.05
+   },
+   "components": {
+    "glass": [
+     {
+      "orientation": "north",
+      "area": 16,
+      "shading": 0.52
+     }
+    ],
+    "glassArea": 16,
+    "walls": [
+     {
+      "orientation": "north",
+      "area": 128,
+      "u": 0.41
+     }
+    ],
+    "roof": [
+     {
+      "label": "Roof \u2013 insulated",
+      "area": 144,
+      "u": 0.088
+     }
+    ],
+    "partitions": [
+     {
+      "area": 432,
+      "td": 33,
+      "u": 0.35
+     }
+    ],
+    "ceiling": [
+     {
+      "area": 144,
+      "td": 33,
+      "u": 0.4
+     }
+    ],
+    "floor": [],
+    "infiltrationCfm": 5.760000000000001,
+    "outsideAirCfm": 23.64
+   },
+   "expected": {
+    "roomSensibleSubtotal": 11907.308602021376,
+    "ersh": 12502.674032122444,
+    "roomLatentSubtotal": 431.42651520000004,
+    "erlh": 452.99784096,
+    "outsideAirHeat": 1195.7333270400002,
+    "grandTotal": 14151.405200122445,
+    "tr": 1.1792837666768703,
+    "supplyCfm": 559.2536246252658
+   }
+  }
+ ]
+}

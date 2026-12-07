@@ -55,7 +55,7 @@
     const t = r.totals;
     const c = r.conditions;
     const s = r.settings;
-    const sf = pct(s.safetyFactor);
+    const sf = pct(s.outsideAirSafetyFactor ?? s.safetyFactor); // shown on outside air rows
     const bf = s.bypassFactor;
     const rows = [];
 
@@ -71,8 +71,8 @@
       ? sectionRows(trans, [(l) => l.label, (l) => dec(l.area, 1), (l) => dec(l.td, 1), (l) => dec(l.u, 3), (l) => int(l.btuh)])
       : '<tr><td>No external walls or roof</td><td></td><td></td><td></td><td>0</td></tr>');
 
-    const cond = [...r.lines.glass, ...r.lines.partitions, ...r.lines.floor];
-    rows.push('<tr><th>Transmission – glass, partitions, floor</th><th>Area ft²</th><th>ΔT °F</th><th>U BTU/hr·ft²·°F</th><th>BTU/hr</th></tr>');
+    const cond = [...r.lines.glass, ...r.lines.partitions, ...r.lines.ceiling, ...r.lines.floor];
+    rows.push('<tr><th>Transmission – glass, partitions, ceiling, floor</th><th>Area ft²</th><th>ΔT °F</th><th>U BTU/hr·ft²·°F</th><th>BTU/hr</th></tr>');
     rows.push(cond.length
       ? sectionRows(cond, [(l) => l.label, (l) => dec(l.area, 1), (l) => dec(l.td, 1), (l) => dec(l.u, 3), (l) => int(l.btuh)])
       : '<tr><td>None</td><td></td><td></td><td></td><td>0</td></tr>');
@@ -83,18 +83,20 @@
     rows.push(`<tr><td>People</td><td colspan="3">${i.peopleSensible.count} × ${i.peopleSensible.per} BTU/hr</td><td>${int(i.peopleSensible.btuh)}</td></tr>`);
     rows.push(`<tr><td>Lighting</td><td colspan="3">${int(i.lighting.watts)} W × 3.413 × ${i.lighting.factor}</td><td>${int(i.lighting.btuh)}</td></tr>`);
     rows.push(`<tr><td>Equipment</td><td colspan="3">${int(i.equipment.watts)} W × 3.413</td><td>${int(i.equipment.btuh)}</td></tr>`);
+    if (i.kitchenSensible.watts) rows.push(`<tr><td>Kitchen equipment</td><td colspan="3">${int(i.kitchenSensible.watts)} W × 3.413 × ${i.kitchenSensible.share}</td><td>${int(i.kitchenSensible.btuh)}</td></tr>`);
     rows.push(`<tr><td>Infiltration</td><td colspan="3">${dec(a.infiltration.cfm, 1)} CFM × ${dec(c.deltaT, 1)} °F × 1.08</td><td>${int(a.infiltration.sensible)}</td></tr>`);
-    rows.push(`<tr class="sub"><td>Room sensible sub-total</td><td colspan="3"></td><td>${int(t.roomSensibleSubtotal)}</td></tr>`);
-    rows.push(`<tr><td>Safety factor</td><td colspan="3">${sf}</td><td>${int(t.roomSensible - t.roomSensibleSubtotal)}</td></tr>`);
     rows.push(`<tr><td>Outside air bypassing coil</td><td colspan="3">${dec(a.outsideAir.cfm, 1)} CFM × ${dec(c.deltaT, 1)} °F × ${bf} BF × 1.08</td><td>${int(t.oaBypassSensible)}</td></tr>`);
+    rows.push(`<tr class="sub"><td>Room sensible sub-total</td><td colspan="3"></td><td>${int(t.roomSensibleSubtotal)}</td></tr>`);
+    rows.push(`<tr><td>Safety factor</td><td colspan="3">${pct(s.sensibleSafetyFactor ?? s.safetyFactor)}</td><td>${int(t.ersh - t.roomSensibleSubtotal)}</td></tr>`);
     rows.push(`<tr class="total"><td>Effective room sensible heat (ERSH)</td><td colspan="3"></td><td>${int(t.ersh)}</td></tr>`);
 
     rows.push('<tr><th colspan="5">ROOM LATENT HEAT</th></tr>');
     rows.push(`<tr><td>Infiltration</td><td colspan="3">${dec(a.infiltration.cfm, 1)} CFM × ${dec(c.moistureDiff, 2)} gr/lb × 0.68</td><td>${int(a.infiltration.latent)}</td></tr>`);
-    rows.push(`<tr><td>People</td><td colspan="3">${i.peopleLatent.count} × ${i.peopleLatent.per} BTU/hr</td><td>${int(i.peopleLatent.btuh)}</td></tr>`);
-    rows.push(`<tr class="sub"><td>Room latent sub-total</td><td colspan="3"></td><td>${int(t.roomLatentSubtotal)}</td></tr>`);
-    rows.push(`<tr><td>Safety factor</td><td colspan="3">${sf}</td><td>${int(t.roomLatent - t.roomLatentSubtotal)}</td></tr>`);
     rows.push(`<tr><td>Outside air bypassing coil</td><td colspan="3">${dec(a.outsideAir.cfm, 1)} CFM × ${dec(c.moistureDiff, 2)} gr/lb × ${bf} BF × 0.68</td><td>${int(t.oaBypassLatent)}</td></tr>`);
+    rows.push(`<tr><td>People</td><td colspan="3">${i.peopleLatent.count} × ${i.peopleLatent.per} BTU/hr</td><td>${int(i.peopleLatent.btuh)}</td></tr>`);
+    if (i.kitchenLatent.watts) rows.push(`<tr><td>Kitchen equipment</td><td colspan="3">${int(i.kitchenLatent.watts)} W × 3.413 × ${dec(i.kitchenLatent.share, 2)}</td><td>${int(i.kitchenLatent.btuh)}</td></tr>`);
+    rows.push(`<tr class="sub"><td>Room latent sub-total</td><td colspan="3"></td><td>${int(t.roomLatentSubtotal)}</td></tr>`);
+    rows.push(`<tr><td>Safety factor</td><td colspan="3">${pct(s.latentSafetyFactor ?? s.safetyFactor)}</td><td>${int(t.erlh - t.roomLatentSubtotal)}</td></tr>`);
     rows.push(`<tr class="total"><td>Effective room latent heat (ERLH)</td><td colspan="3"></td><td>${int(t.erlh)}</td></tr>`);
 
     rows.push('<tr><th colspan="5">OUTSIDE AIR HEAT</th></tr>');
@@ -165,13 +167,13 @@
           <tr><td>Method</td><td>Room-by-room heat load, Carrier E-20 / ISHRAE sheet layout; walls and roof by equivalent temperature difference, glass by peak solar gain factor; outside air split by coil bypass factor.</td></tr>
           <tr><td>Location</td><td>${esc(c.cityName)} – summer design ${dec(c.outsideDBT, 1)} °F DB, moisture difference ${dec(c.moistureDiff, 2)} gr/lb</td></tr>
           <tr><td>Inside design</td><td>${s.insideDBT} °F DB, ${s.insideRH}% RH</td></tr>
-          <tr><td>Design hour</td><td>Late afternoon peak (about 4 PM, May, ~23° N). Solar gain factors and ETDs are for this hour; ETDs shifted by (city ΔT − 36.2 °F).</td></tr>
+          <tr><td>Design hour</td><td>Late afternoon peak (about 4 PM, May, ~23° N). Solar gain factors and ETDs are for this hour; ETDs shifted by (city ΔT − 38 °F).</td></tr>
           <tr><td>U-values (BTU/hr·ft²·°F)</td><td>230 mm brick wall 0.41, glass 0.86, partition 0.41, RCC slab 0.40, insulated roof 0.088</td></tr>
           <tr><td>Glass shading factor</td><td>${esc(s.glassShading)} unless set per window</td></tr>
-          <tr><td>Adjacent unconditioned spaces</td><td>ΔT − 5 °F</td></tr>
+          <tr><td>Adjacent unconditioned spaces, slab on ground</td><td>ΔT − 5 °F</td></tr>
           <tr><td>People</td><td>${s.peopleSensible} sensible + ${s.peopleLatent} latent BTU/hr per person</td></tr>
           <tr><td>Lighting</td><td>${s.lightingWattsPerSqft} W/ft² × ${s.lightingFactor}</td></tr>
-          <tr><td>Ventilation / infiltration</td><td>${s.freshAirCfmPerPerson} CFM per person / ${s.infiltrationACH} air changes per hour</td></tr>
+          <tr><td>Ventilation / infiltration</td><td>${s.freshAirCfmPerPerson} CFM per person + ${s.freshAirCfmPerSqft} CFM/ft² / ${s.infiltrationACH} air changes per hour</td></tr>
           <tr><td>Bypass factor / ADP</td><td>${s.bypassFactor} / ${s.adp} °F</td></tr>
           <tr><td>Safety factor</td><td>${pct(s.safetyFactor)} on room sensible, room latent and outside air heat</td></tr>
         </table>

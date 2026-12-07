@@ -26,19 +26,24 @@ const simpleRoom = {
 test('hand-checked E-20 style room sheet (Ahmedabad)', () => {
   const r = engine.calculateRoom(simpleRoom, { city: 'ahmedabad' });
   const t = r.totals;
+  // Design: 113 °F outside, 75 °F inside, ΔT 38 °F, 18.36 gr/lb, BF 0.1, ADP 52 °F, 5% safety.
   close(t.solar, 20 * 163 * 0.25, 0.01, 'solar');
-  close(t.glassTrans, 20 * 0.86 * 36.2, 0.01, 'glass transmission');
+  close(t.glassTrans, 20 * 0.86 * 38, 0.01, 'glass transmission');
   close(t.wallTrans, 80 * 0.41 * 29, 0.01, 'wall transmission');
-  close(t.roofTrans, 0, 0, 'no roof under conditioned floor');
-  close(t.floorTrans, 0, 0, 'no floor gain over conditioned floor');
-  close(t.roomSensibleSubtotal, 3857.085, 0.01, 'room sensible subtotal');
-  close(t.roomLatentSubtotal, 371.616, 0.01, 'room latent subtotal');
-  close(t.ersh, 4108.583, 0.01, 'ERSH');
-  close(t.erlh, 408.924, 0.01, 'ERLH');
-  close(t.outsideAirHeat, 731.158, 0.01, 'outside air heat');
-  close(t.grandTotal, 5248.665, 0.01, 'grand total');
-  close(t.tr, 5248.665 / 12000, 0.0001, 'TR');
-  close(t.supplyCfm, 4108.583 / (1.08 * 18), 0.01, 'dehumidified CFM');
+  close(t.roofTrans + t.ceilingTrans + t.floorTrans, 0, 0, 'no roof, ceiling or floor gain between conditioned floors');
+  const infCfm = (100 * 10 * 0.2) / 60;
+  const oaCfm = 2 * 7.5 + 100 * 0.06;
+  const sensible = 815 + 653.6 + 951.2 + infCfm * 1.08 * 38 + oaCfm * 1.08 * 38 * 0.1 + 2 * 285 + 100 * 3.413 * 1.25 + 100 * 3.413;
+  const latent = infCfm * 0.68 * 18.36 + oaCfm * 0.68 * 18.36 * 0.1 + 2 * 165;
+  const oaHeat = oaCfm * (1.08 * 38 + 0.68 * 18.36) * 0.9 * 1.05;
+  close(t.roomSensibleSubtotal, sensible, 0.01, 'room sensible subtotal');
+  close(t.roomLatentSubtotal, latent, 0.01, 'room latent subtotal');
+  close(t.ersh, sensible * 1.05, 0.01, 'ERSH');
+  close(t.erlh, latent * 1.05, 0.01, 'ERLH');
+  close(t.outsideAirHeat, oaHeat, 0.01, 'outside air heat');
+  close(t.grandTotal, (sensible + latent) * 1.05 + oaHeat, 0.01, 'grand total');
+  close(t.dehumidifiedRise, 0.9 * (75 - 52), 1e-9, 'dehumidified rise');
+  close(t.supplyCfm, t.ersh / (1.08 * 20.7), 0.01, 'dehumidified CFM');
   assert.equal(t.recommendedTR, 0.75);
   assert.equal(r.warnings.length, 0);
 });
@@ -46,7 +51,7 @@ test('hand-checked E-20 style room sheet (Ahmedabad)', () => {
 test('outside air is counted exactly once', () => {
   const settings = { safetyFactor: 0 };
   const withOA = engine.calculateRoom(simpleRoom, { city: 'mumbai', settings });
-  const noOA = engine.calculateRoom(simpleRoom, { city: 'mumbai', settings: { safetyFactor: 0, freshAirCfmPerPerson: 0 } });
+  const noOA = engine.calculateRoom(simpleRoom, { city: 'mumbai', settings: { safetyFactor: 0, freshAirCfmPerPerson: 0, freshAirCfmPerSqft: 0 } });
   const oa = withOA.air.outsideAir;
   close(withOA.totals.grandTotal - noOA.totals.grandTotal, oa.sensible + oa.latent, 1e-6);
 });
@@ -72,19 +77,24 @@ test('Darjeeling (outside cooler than inside) gives no conduction and a warning'
 test('city changes wall ETD, not just air loads', () => {
   const ahd = engine.calculateRoom(simpleRoom, { city: 'ahmedabad' });
   const bom = engine.calculateRoom(simpleRoom, { city: 'mumbai' });
-  // Mumbai ΔT is 20 °F against 36.2 °F, so the west wall ETD drops from 29 to 12.8 °F.
-  close(bom.lines.walls[0].td, 29 - 16.2, 1e-9);
+  // Mumbai ΔT is 20 °F against 38 °F, so the west wall ETD drops from 29 to 11 °F.
+  close(bom.lines.walls[0].td, 29 - 18, 1e-9);
   assert.ok(bom.totals.wallTrans < ahd.totals.wallTrans);
 });
 
-test('roof only counted when a roof is above, floor only over unconditioned space', () => {
-  const top = engine.calculateRoom({ ...simpleRoom, above: 'roof_exposed', below: 'ground' }, { city: 'ahmedabad' });
+test('roof only on top floors; floor gain on ground or over unconditioned space', () => {
+  const top = engine.calculateRoom({ ...simpleRoom, above: 'roof_exposed' }, { city: 'ahmedabad' });
   close(top.totals.roofTrans, 100 * 0.4 * 52, 0.01);
   assert.equal(top.totals.floorTrans, 0);
   const insulated = engine.calculateRoom({ ...simpleRoom, above: 'roof_insulated' }, { city: 'ahmedabad' });
   assert.ok(insulated.totals.roofTrans < top.totals.roofTrans, 'insulated roof gains less than bare RCC');
-  const stilt = engine.calculateRoom({ ...simpleRoom, below: 'unconditioned' }, { city: 'ahmedabad' });
-  close(stilt.totals.floorTrans, 100 * 0.4 * (36.2 - 5), 0.01);
+  // The consultant sheet takes slab on ground and floors over unconditioned space at ΔT − 5 °F.
+  for (const below of ['ground', 'unconditioned']) {
+    const r = engine.calculateRoom({ ...simpleRoom, below }, { city: 'ahmedabad' });
+    close(r.totals.floorTrans, 100 * 0.4 * 33, 0.01, below);
+  }
+  const under = engine.calculateRoom({ ...simpleRoom, above: 'unconditioned' }, { city: 'ahmedabad' });
+  close(under.totals.ceilingTrans, 100 * 0.4 * 33, 0.01);
 });
 
 test('each external wall uses its own orientation', () => {
