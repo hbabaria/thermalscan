@@ -61,3 +61,7 @@ Needs Node 18 or later; there is nothing to install.
 - Per-room editing of walls, windows and spaces above and below in the UI.
 - Design hour selection (hourly ETD and solar tables) and block load with diversity.
 - Calibrate against more consultant sheets.
+
+## License
+
+MIT. See `LICENSE`.
