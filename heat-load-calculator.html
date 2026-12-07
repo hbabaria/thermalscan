@@ -596,20 +596,21 @@
                     </div>
                     
                     <div class="form-group">
-                        <label>Ceiling Type</label>
+                        <label>Above this room</label>
                         <select id="ceilingType">
-                            <option value="flat_slab">Flat Slab (No Beams)</option>
-                            <option value="false_ceiling">False Ceiling with Insulation</option>
-                            <option value="rcc_exposed">RCC Exposed</option>
+                            <option value="conditioned">Conditioned floor above (no gain)</option>
+                            <option value="roof_exposed">Roof above – exposed RCC</option>
+                            <option value="roof_insulated">Roof above – insulated</option>
+                            <option value="unconditioned">Unconditioned space above</option>
                         </select>
                     </div>
                     
                     <div class="form-group">
                         <label>Glass Type</label>
                         <select id="glassType">
-                            <option value="double_height">Double Glass Height (Full)</option>
-                            <option value="standard">Standard Windows</option>
-                            <option value="low_e">Low-E Glass</option>
+                            <option value="clear_with_blinds">Clear glass with blinds/curtains (0.25)</option>
+                            <option value="clear_bare">Clear glass, no shading (0.52)</option>
+                            <option value="low_e">Low-E glass (0.35)</option>
                         </select>
                     </div>
                     
@@ -619,12 +620,16 @@
                             <input type="number" id="windowArea" placeholder="60" step="0.1" />
                         </div>
                         <div class="form-group">
-                            <label>Orientation</label>
+                            <label>External wall faces</label>
                             <select id="orientation">
                                 <option value="north">North</option>
-                                <option value="south">South</option>
+                                <option value="northeast">North-east</option>
                                 <option value="east">East</option>
-                                <option value="west">West</option>
+                                <option value="southeast">South-east</option>
+                                <option value="south">South</option>
+                                <option value="southwest">South-west</option>
+                                <option value="west" selected>West</option>
+                                <option value="northwest">North-west</option>
                             </select>
                         </div>
                     </div>
@@ -680,7 +685,7 @@
                     <div class="input-group">
                         <div class="form-group">
                             <label>Lighting Load (W/sq.ft)</label>
-                            <input type="number" id="lightingLoad" value="1.5" step="0.1" />
+                            <input type="number" id="lightingLoad" value="1.0" step="0.1" />
                         </div>
                         <div class="form-group">
                             <label>Equipment Load (W/sq.ft)</label>
@@ -764,8 +769,11 @@
                 </div>
                 
                 <div style="margin-top: 2rem; text-align: center;">
-                    <button class="btn btn-secondary" id="exportBtn">
-                        📥 Export Detailed Report
+                    <button class="btn btn-primary" onclick="openLoadReport([window.currentResults])">
+                        📄 Cooling Load Report (E-20 sheet)
+                    </button>
+                    <button class="btn btn-secondary" id="exportBtn" style="margin-left: 1rem;">
+                        📥 Export Text Summary
                     </button>
                 </div>
             </div>
@@ -778,6 +786,8 @@
     </div>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="src/engine.js"></script>
+    <script src="src/report.js"></script>
     <script>
         // PDF.js 3.4.120 - tested working version
         if (typeof pdfjsLib !== 'undefined') {
@@ -1110,145 +1120,135 @@
         // Heat Load Calculation based on Indian Standards
         document.getElementById('calculateBtn').addEventListener('click', calculateHeatLoad);
         
+        const FLOOR_NAMES = {
+            ground: 'Ground Floor', first: 'First Floor', second: 'Second Floor', third: 'Third Floor',
+            fourth: 'Fourth Floor', basement: 'Basement', terrace: 'Terrace/Penthouse'
+        };
+
+        // Runs the shared engine (src/engine.js) and maps its result onto the
+        // fields this page already displays and exports.
+        function runEngine(input, city) {
+            const engine = window.ThermalScan.engine;
+            const r = engine.calculateRoom(input.room, { city });
+            const t = r.totals;
+            const glassArea = r.lines.solar.reduce((sum, l) => sum + l.area, 0);
+            return {
+                engineInput: input,
+                engineResult: r,
+                floorNumber: input.floorNumber,
+                roomName: r.name,
+                area: r.dimensions.area,
+                totalHeatLoad: Math.round(t.grandTotal),
+                totalWatts: Math.round(t.grandTotal / 3.412),
+                requiredTR: t.tr.toFixed(2),
+                recommendedTR: t.recommendedTR,
+                cfm: Math.round(t.supplyCfm),
+                cfmPerTR: Math.round(t.cfmPerTR),
+                climateInfo: {
+                    location: r.conditions.city,
+                    outsideDBT: r.conditions.outsideDBT,
+                    insideDBT: r.conditions.insideDBT,
+                    deltaT: r.conditions.deltaT
+                },
+                breakdown: {
+                    sensibleWalls: Math.round(t.wallTrans + t.glassTrans + t.partitionTrans + t.roofTrans + t.floorTrans),
+                    solarGain: Math.round(t.solar),
+                    wallTransmission: Math.round(t.wallTrans + t.partitionTrans),
+                    glassTransmission: Math.round(t.glassTrans),
+                    ceilingFloorTransmission: Math.round(t.roofTrans + t.floorTrans),
+                    infiltration: Math.round(r.air.infiltration.sensible + r.air.infiltration.latent),
+                    freshAir: Math.round(r.air.outsideAir.sensible + r.air.outsideAir.latent),
+                    occupantLoad: Math.round(r.internal.peopleSensible.btuh + r.internal.peopleLatent.btuh),
+                    lightingHeat: Math.round(r.internal.lighting.btuh),
+                    equipmentHeat: Math.round(r.internal.equipment.btuh),
+                    sensibleTotal: Math.round(t.ersh),
+                    latentTotal: Math.round(t.erlh)
+                },
+                details: {
+                    length: r.dimensions.length,
+                    width: r.dimensions.width,
+                    height: r.dimensions.height,
+                    occupants: r.occupants,
+                    wallType: input.room.wallConstruction || 'exposed_brick',
+                    ceilingType: input.room.above || 'conditioned',
+                    glassType: (input.room.windows && input.room.windows[0] && input.room.windows[0].shading) || 'clear_with_blinds',
+                    windowArea: glassArea,
+                    orientation: r.lines.walls.map(l => l.label.replace('Wall – ', '')).join(', ') || '-',
+                    infiltrationCFM: Math.round(r.air.infiltration.cfm),
+                    freshAirCFM: Math.round(r.air.outsideAir.cfm)
+                },
+                warnings: r.warnings
+            };
+        }
+
         function calculateHeatLoad() {
-            // Get inputs
             const floorNumber = document.getElementById('floorNumber').value;
-            const roomName = document.getElementById('roomName').value || 'Room';
+            const name = document.getElementById('roomName').value || 'Room';
             const length = parseFloat(document.getElementById('roomLength').value);
             const width = parseFloat(document.getElementById('roomWidth').value);
             const height = parseFloat(document.getElementById('roomHeight').value);
-            const occupants = parseInt(document.getElementById('occupants').value);
-            const wallType = document.getElementById('wallType').value;
-            const ceilingType = document.getElementById('ceilingType').value;
-            const glassType = document.getElementById('glassType').value;
-            const windowArea = parseFloat(document.getElementById('windowArea').value) || 0;
-            const orientation = document.getElementById('orientation').value;
-            const location = document.getElementById('location').value;
-            const lightingLoad = parseFloat(document.getElementById('lightingLoad').value);
-            const equipmentLoad = parseFloat(document.getElementById('equipmentLoad').value);
-            
             if (!length || !width || !height) {
                 alert('Please enter room dimensions');
                 return;
             }
-            
             const area = length * width;
-            const volume = area * height;
-            
-            // U-values for different construction types (BTU/hr·ft²·°F)
-            const uValues = {
-                exposed_brick: 0.45,
-                insulated: 0.15,
-                concrete: 0.55,
-                lightweight: 0.35
+            const orientation = document.getElementById('orientation').value;
+            const windowArea = parseFloat(document.getElementById('windowArea').value) || 0;
+            const room = {
+                name,
+                floor: FLOOR_NAMES[floorNumber] || floorNumber,
+                length, width, height,
+                occupants: parseInt(document.getElementById('occupants').value, 10) || 0,
+                wallConstruction: document.getElementById('wallType').value,
+                // The form describes one external wall (the longer side) with its glass.
+                walls: [
+                    { orientation, length: Math.max(length, width), type: 'exterior' },
+                    { length: Math.min(length, width), type: 'partition_conditioned' },
+                    { length: Math.max(length, width), type: 'partition_conditioned' },
+                    { length: Math.min(length, width), type: 'partition_conditioned' }
+                ],
+                windows: windowArea > 0 ? [{ orientation, area: windowArea, shading: document.getElementById('glassType').value }] : [],
+                above: document.getElementById('ceilingType').value,
+                below: floorNumber === 'ground' ? 'ground' : 'conditioned',
+                lightingWattsPerSqft: parseFloat(document.getElementById('lightingLoad').value) || 0,
+                equipmentWatts: (parseFloat(document.getElementById('equipmentLoad').value) || 0) * area
             };
-            
-            const ceilingUValues = {
-                flat_slab: 0.50,
-                false_ceiling: 0.20,
-                rcc_exposed: 0.60
-            };
-            
-            // SHGC (Solar Heat Gain Coefficient) values
-            const shgcValues = {
-                double_height: 0.75,
-                standard: 0.65,
-                low_e: 0.35
-            };
-            
-            // Temperature difference based on climate zone
-            const deltaT = {
-                hot_dry: 25,      // °F
-                warm_humid: 20,
-                composite: 18,
-                cold: 15
-            };
-            
-            // Solar heat gain factors by orientation (BTU/hr·ft²)
-            const solarFactors = {
-                north: 40,
-                south: 100,
-                east: 150,
-                west: 200
-            };
-            
-            const dt = deltaT[location];
-            const uWall = uValues[wallType];
-            const uCeiling = ceilingUValues[ceilingType];
-            const shgc = shgcValues[glassType];
-            
-            // Calculate wall area (assuming 4 walls)
-            const wallArea = 2 * (length + width) * height;
-            const netWallArea = wallArea - windowArea;
-            
-            // 1. Sensible heat through walls and ceiling
-            const sensibleWalls = netWallArea * uWall * dt;
-            const sensibleCeiling = area * uCeiling * dt;
-            const totalSensible = sensibleWalls + sensibleCeiling;
-            
-            // 2. Solar heat gain through windows
-            const solarGain = windowArea * solarFactors[orientation] * shgc;
-            
-            // 3. Occupant heat load (250 BTU/hr per person sensible + 200 latent for India)
-            const occupantLoad = occupants * 450;
-            
-            // 4. Lighting load (W/sq.ft converted to BTU/hr)
-            const lightingHeat = area * lightingLoad * 3.412;
-            
-            // 5. Equipment load
-            const equipmentHeat = area * equipmentLoad * 3.412;
-            
-            // 6. Infiltration and ventilation (0.5 ACH for well-sealed, 1.0 for average)
-            const ach = wallType === 'insulated' ? 0.5 : 1.0;
-            const cfm = (volume * ach) / 60;
-            const infiltration = cfm * 1.08 * dt; // Sensible
-            const latentInfiltration = cfm * 0.68 * 30; // Latent (assuming humid conditions)
-            const totalInfiltration = infiltration + latentInfiltration;
-            
-            // Total heat load
-            const totalHeatLoad = Math.round(totalSensible + solarGain + occupantLoad + 
-                                            lightingHeat + equipmentHeat + totalInfiltration);
-            
-            // Convert to watts
-            const totalWatts = Math.round(totalHeatLoad / 3.412);
-            
-            // Convert to TR (1 TR = 12,000 BTU/hr)
-            const requiredTR = (totalHeatLoad / 12000).toFixed(2);
-            
-            // Recommended TR (add 20% safety factor and round up to standard sizes)
-            const safetyTR = parseFloat(requiredTR) * 1.2;
-            const standardSizes = [0.75, 1, 1.5, 2, 2.5, 3, 4, 5];
-            const recommendedTR = standardSizes.find(size => size >= safetyTR) || Math.ceil(safetyTR);
-            
-            // Display results
-            displayResults({
-                floorNumber,
-                roomName,
-                area,
-                totalHeatLoad,
-                totalWatts,
-                requiredTR,
-                recommendedTR,
-                breakdown: {
-                    sensibleWalls: Math.round(totalSensible),
-                    solarGain: Math.round(solarGain),
-                    occupantLoad: Math.round(occupantLoad),
-                    lightingHeat: Math.round(lightingHeat),
-                    equipmentHeat: Math.round(equipmentHeat),
-                    infiltration: Math.round(totalInfiltration)
-                },
-                details: {
-                    length,
-                    width,
-                    height,
-                    occupants,
-                    wallType,
-                    ceilingType,
-                    glassType
-                }
-            });
+            let results;
+            try {
+                results = runEngine({ floorNumber, room }, document.getElementById('location').value);
+            } catch (err) {
+                alert(err.message);
+                return;
+            }
+            displayResults(results);
         }
-        
+
+        // Opens the room-by-room cooling load report (E-20 / ISHRAE layout) in a new tab.
+        function openLoadReport(roomResults) {
+            const list = (roomResults && roomResults.length ? roomResults : rooms).filter(r => r && r.engineInput);
+            if (list.length === 0) {
+                alert('Calculate at least one room first.');
+                return;
+            }
+            const { engine, report } = window.ThermalScan;
+            const project = engine.calculateProject({
+                name: document.getElementById('projectName')?.value || 'Cooling load calculation',
+                city: list[0].climateInfo.location,
+                rooms: list.map(r => r.engineInput.room)
+            });
+            const html = report.renderReport(project);
+            const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+            const win = window.open(url, '_blank');
+            if (!win) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Cooling_Load_Report.html';
+                a.click();
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        window.openLoadReport = openLoadReport;
+
         function displayResults(results) {
             // Update result values
             document.getElementById('totalHeatLoad').textContent = results.totalHeatLoad.toLocaleString();
@@ -1341,7 +1341,7 @@
             const overallTotalArea = Object.values(floorGroups).reduce((sum, floor) => sum + floor.totalArea, 0);
             
             // Recommended overall TR with safety factor
-            const safetyTR = overallTotalTR * 1.2;
+            const safetyTR = overallTotalTR; // room loads already include the safety factor
             const standardSizes = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
             const recommendedOverallTR = standardSizes.find(size => size >= safetyTR) || Math.ceil(safetyTR);
             
@@ -1400,7 +1400,7 @@
                             ${recommendedOverallTR} TR
                         </div>
                         <div style="opacity: 0.9; margin-top: 0.5rem;">
-                            Total HVAC System Capacity (with 20% safety factor)
+                            Next standard size (room loads include a 5% safety factor)
                         </div>
                     </div>
                 </div>
@@ -1408,7 +1408,7 @@
                 <div class="floor-breakdown">
                     <div class="breakdown-title">🏗️ Floor-wise Breakdown</div>
                     ${Object.entries(floorGroups).map(([floor, data]) => {
-                        const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR * 1.2) || Math.ceil(data.totalTR * 1.2);
+                        const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR) || Math.ceil(data.totalTR);
                         return `
                             <div class="floor-item">
                                 <div class="floor-header">
@@ -1436,8 +1436,11 @@
                 </div>
                 
                 <div style="margin-top: 2rem; text-align: center;">
-                    <button class="btn btn-secondary" onclick="exportOverallReport()">
-                        📥 Export Complete Building Report
+                    <button class="btn btn-primary" onclick="openLoadReport()">
+                        📄 Cooling Load Report (E-20 sheet)
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportOverallReport()" style="margin-left: 1rem;">
+                        📥 Export Text Summary
                     </button>
                     <button class="btn btn-primary" onclick="clearAllRooms()" style="margin-left: 1rem;">
                         🗑️ Clear All & Start Over
@@ -1484,6 +1487,13 @@
             
             // Clear existing rooms array
             rooms = [];
+
+            // The highest floor uploaded gets the roof.
+            const floorOrder = ['basement', 'ground', 'first', 'second', 'third', 'fourth', 'terrace'];
+            const topFloor = Object.values(allExtractedData)
+                .map(d => detectFloorValue(d.detectedFloor))
+                .sort((x, y) => floorOrder.indexOf(x) - floorOrder.indexOf(y))
+                .pop();
             
             // Process each file's rooms
             Object.entries(allExtractedData).forEach(([fileId, fileData]) => {
@@ -1528,39 +1538,38 @@
                         equipmentWatts = 100;
                     }
                     
-                    // Estimate window area more accurately
-                    // Professional data shows ~30-50% of wall area for living spaces
-                    let windowAreaRatio = 0.15;  // Base 15%
+                    let windowToWallRatio = 0.15;
                     if (roomNameLower.includes('living') || roomNameLower.includes('drawing')) {
-                        windowAreaRatio = 0.40;  // Large windows in living areas
+                        windowToWallRatio = 0.30;
                     } else if (roomNameLower.includes('bedroom') || roomNameLower.includes('master')) {
-                        windowAreaRatio = 0.30;  // Good natural light
+                        windowToWallRatio = 0.20;
                     }
-                    
-                    const estimatedWindowArea = Math.min(roomArea * windowAreaRatio, roomArea * 0.5);
-                    
-                    // Set default values for missing data
+                    const floorKey = detectFloorValue(fileData.detectedFloor);
+
                     const roomData = {
-                        floorNumber: detectFloorValue(fileData.detectedFloor),
+                        floorNumber: floorKey,
                         roomName: room.name,
                         length: room.length,
                         width: room.width,
                         height: 14.5,  // Professional uses 14.5' for main floors, 12' for some bedrooms
                         occupants: estimatedOccupants,
-                        wallType: 'exposed_brick',  // 6" brick (U=0.41)
-                        ceilingType: 'flat_slab',   // RCC slab (U=0.4)
-                        glassType: 'double_height', // Not used in new calc, kept for compatibility
-                        windowArea: estimatedWindowArea,
-                        orientation: 'south',       // Conservative assumption
-                        location: 'ahmedabad',      // Default to Ahmedabad climate
+                        wallType: 'exposed_brick',  // 230 mm brick (U=0.41)
+                        windowToWallRatio,
+                        above: floorKey === topFloor ? 'roof_exposed' : 'conditioned',
+                        below: floorKey === 'ground' || floorKey === 'basement' ? 'ground' : 'conditioned',
+                        location: document.getElementById('location').value,
                         lightingLoad: 1.0,          // Professional uses 1 W/sqft
-                        equipmentLoad: equipmentWatts / roomArea,  // Convert to W/sqft for formula
+                        equipmentWatts,
                         area: room.area
                     };
                     
                     // Calculate heat load for this room
-                    const result = calculateHeatLoadForRoom(roomData);
-                    rooms.push(result);
+                    try {
+                        rooms.push(calculateHeatLoadForRoom(roomData));
+                    } catch (err) {
+                        console.error(err);
+                        return;
+                    }
                     calculatedRooms++;
                 });
             });
@@ -1597,245 +1606,28 @@
         }
         
         function calculateHeatLoadForRoom(roomData) {
-            const area = roomData.area;
-            const volume = area * roomData.height;
-            
-            // CITY-SPECIFIC CLIMATE DATA (from ISHRAE and professional sources)
-            const climateData = {
-                // Hot & Dry
-                ahmedabad: { outsideDBT: 111.2, insideDBT: 75, deltaT: 36.2, moistureDiff: 18.36, category: 'hot_dry' },
-                delhi: { outsideDBT: 113, insideDBT: 75, deltaT: 38, moistureDiff: 20, category: 'hot_dry' },
-                jaipur: { outsideDBT: 111, insideDBT: 75, deltaT: 36, moistureDiff: 19, category: 'hot_dry' },
-                rajkot: { outsideDBT: 111.2, insideDBT: 75, deltaT: 36.2, moistureDiff: 18.36, category: 'hot_dry' },
-                jodhpur: { outsideDBT: 113, insideDBT: 75, deltaT: 38, moistureDiff: 21, category: 'hot_dry' },
-                nagpur: { outsideDBT: 113, insideDBT: 75, deltaT: 38, moistureDiff: 22, category: 'hot_dry' },
-                
-                // Warm & Humid
-                mumbai: { outsideDBT: 95, insideDBT: 75, deltaT: 20, moistureDiff: 45, category: 'warm_humid' },
-                chennai: { outsideDBT: 100, insideDBT: 75, deltaT: 25, moistureDiff: 42, category: 'warm_humid' },
-                kolkata: { outsideDBT: 100, insideDBT: 75, deltaT: 25, moistureDiff: 48, category: 'warm_humid' },
-                kochi: { outsideDBT: 91, insideDBT: 75, deltaT: 16, moistureDiff: 50, category: 'warm_humid' },
-                goa: { outsideDBT: 93, insideDBT: 75, deltaT: 18, moistureDiff: 48, category: 'warm_humid' },
-                visakhapatnam: { outsideDBT: 97, insideDBT: 75, deltaT: 22, moistureDiff: 44, category: 'warm_humid' },
-                
-                // Composite
-                bangalore: { outsideDBT: 97, insideDBT: 75, deltaT: 22, moistureDiff: 25, category: 'composite' },
-                pune: { outsideDBT: 102, insideDBT: 75, deltaT: 27, moistureDiff: 28, category: 'composite' },
-                hyderabad: { outsideDBT: 108, insideDBT: 75, deltaT: 33, moistureDiff: 30, category: 'composite' },
-                lucknow: { outsideDBT: 111, insideDBT: 75, deltaT: 36, moistureDiff: 32, category: 'composite' },
-                indore: { outsideDBT: 107, insideDBT: 75, deltaT: 32, moistureDiff: 28, category: 'composite' },
-                bhopal: { outsideDBT: 108, insideDBT: 75, deltaT: 33, moistureDiff: 29, category: 'composite' },
-                
-                // Moderate
-                chandigarh: { outsideDBT: 104, insideDBT: 75, deltaT: 29, moistureDiff: 26, category: 'composite' },
-                coimbatore: { outsideDBT: 99, insideDBT: 75, deltaT: 24, moistureDiff: 30, category: 'composite' },
-                mysore: { outsideDBT: 97, insideDBT: 75, deltaT: 22, moistureDiff: 28, category: 'composite' },
-                
-                // Cold
-                shimla: { outsideDBT: 77, insideDBT: 72, deltaT: 5, moistureDiff: 8, category: 'cold' },
-                srinagar: { outsideDBT: 86, insideDBT: 75, deltaT: 11, moistureDiff: 12, category: 'cold' },
-                darjeeling: { outsideDBT: 68, insideDBT: 72, deltaT: -4, moistureDiff: 5, category: 'cold' },
-                
-                // Coastal Humid
-                surat: { outsideDBT: 104, insideDBT: 75, deltaT: 29, moistureDiff: 38, category: 'warm_humid' },
-                jamnagar: { outsideDBT: 104, insideDBT: 75, deltaT: 29, moistureDiff: 36, category: 'warm_humid' },
-                mangalore: { outsideDBT: 91, insideDBT: 75, deltaT: 16, moistureDiff: 52, category: 'warm_humid' }
+            const room = {
+                name: roomData.roomName,
+                floor: FLOOR_NAMES[roomData.floorNumber] || roomData.floorNumber,
+                length: roomData.length,
+                width: roomData.width,
+                height: roomData.height,
+                area: roomData.area,
+                occupants: roomData.occupants,
+                wallConstruction: roomData.wallType,
+                // No wall/glass data from the drawing yet: the engine assumes a
+                // west/south corner room and flags it in the report.
+                facing: roomData.facing || 'west',
+                windowToWallRatio: roomData.windowToWallRatio,
+                above: roomData.above,
+                below: roomData.below,
+                lightingWattsPerSqft: roomData.lightingLoad,
+                equipmentWatts: roomData.equipmentWatts
             };
-            
-            // Get climate data for selected location
-            const climate = climateData[roomData.location] || climateData.ahmedabad;
-            const dt = climate.deltaT;
-            const moistureDiff = climate.moistureDiff;
-            
-            // PROFESSIONAL U-VALUES (BTU/hr·ft²·°F) - From Excel Data Sheet
-            const uValues = {
-                exposed_brick: 0.41,      // 6" brick wall
-                insulated: 0.088,         // 2" thermocole insulation
-                concrete: 0.55,
-                lightweight: 0.35
-            };
-            
-            const ceilingUValues = {
-                flat_slab: 0.4,           // RCC slab
-                false_ceiling: 0.4,       // With ceiling
-                rcc_exposed: 0.064        // Exposed roof
-            };
-            
-            // GLASS U-VALUE
-            const glassU = 0.86;          // Professional value
-            
-            // PARTITION, FLOOR U-VALUES
-            const partitionU = 0.41;
-            const floorU = 0.4;
-            
-            // SHGC - Solar Heat Gain Coefficient (with blinds/curtains)
-            const shgcFactor = 0.25;  // Professional uses 0.25 for covered glass (vs 0.52 bare)
-            
-            // SOLAR GAIN FACTORS by Orientation (BTU/hr·ft²) - Professional values
-            const solarFactors = {
-                north: 23,
-                south: 12,
-                east: 12,
-                west: 163,
-                northeast: 12,
-                northwest: 138,
-                southeast: 12,
-                southwest: 85,
-                horizontal: 118
-            };
-            
-            // EQUIVALENT TEMPERATURE DIFFERENCE for walls/roof (°F)
-            const eqTempDiff = {
-                north: 21,
-                south: 33,
-                east: 35,
-                west: 29,
-                northeast: 27,
-                northwest: 23,
-                southeast: 35,
-                southwest: 31,
-                roof_sun: 52,
-                roof_insulated: 52
-            };
-            
-            const uWall = uValues[roomData.wallType];
-            const uCeiling = ceilingUValues[roomData.ceilingType];
-            
-            // Calculate wall area (perimeter × height)
-            const perimeter = 2 * (roomData.length + roomData.width);
-            const wallArea = perimeter * roomData.height;
-            const netWallArea = wallArea - roomData.windowArea;
-            
-            // === 1. SOLAR GAIN THROUGH GLASS ===
-            const solarGainFactor = solarFactors[roomData.orientation];
-            const solarGain = roomData.windowArea * solarGainFactor * shgcFactor;
-            
-            // === 2. TRANSMISSION GAIN THROUGH WALLS (using equivalent temp diff) ===
-            const wallEqTD = eqTempDiff[roomData.orientation];
-            const wallTransmission = netWallArea * wallEqTD * uWall;
-            
-            // === 3. TRANSMISSION THROUGH GLASS ===
-            const glassTransmission = roomData.windowArea * dt * glassU;
-            
-            // === 4. TRANSMISSION THROUGH CEILING/FLOOR ===
-            const ceilingTransmission = area * dt * uCeiling;
-            const floorTransmission = area * dt * floorU;  // Ground floor has floor transmission
-            
-            // === 5. PARTITION TRANSMISSION (assume 30% of wall area is partition) ===
-            const partitionArea = wallArea * 0.3;
-            const partitionTransmission = partitionArea * dt * partitionU;
-            
-            // Total Sensible Transmission
-            const totalTransmission = wallTransmission + glassTransmission + 
-                                     ceilingTransmission + floorTransmission + 
-                                     partitionTransmission;
-            
-            // === 6. INFILTRATION ===
-            const infiltrationACH = 0.2;  // Times per hour
-            const infiltrationCFM = (volume * infiltrationACH) / 60;
-            const infiltrationSensible = infiltrationCFM * 1.08 * dt;
-            
-            // Use city-specific moisture difference
-            const infiltrationLatent = infiltrationCFM * 0.68 * moistureDiff;
-            const totalInfiltration = infiltrationSensible + infiltrationLatent;
-            
-            // === 7. FRESH AIR (Ventilation) ===
-            const freshAirCFM = roomData.occupants * 7.5;  // 7.5 CFM/person professional standard
-            const freshAirSensible = freshAirCFM * 1.08 * dt;
-            const freshAirLatent = freshAirCFM * 0.68 * moistureDiff * 0.9;  // 0.1 bypass factor
-            const totalFreshAir = freshAirSensible + freshAirLatent;
-            
-            // === 8. OCCUPANT LOADS ===
-            const occupantSensible = roomData.occupants * 285;  // Professional value
-            const occupantLatent = roomData.occupants * 165;     // Professional value
-            const occupantLoad = occupantSensible + occupantLatent;
-            
-            // === 9. LIGHTING LOAD ===
-            // Professional: 1 W/sqft × 3.413 BTU/W × 1.25 diversity factor
-            const lightingHeat = area * 1.0 * 3.413 * 1.25;
-            
-            // === 10. EQUIPMENT LOAD ===
-            const equipmentWatts = roomData.equipmentLoad * area;
-            const equipmentHeat = equipmentWatts * 3.413;
-            
-            // === ROOM SENSIBLE HEAT SUB-TOTAL ===
-            const roomSensible = solarGain + totalTransmission + infiltrationSensible + 
-                                freshAirSensible + occupantSensible + lightingHeat + equipmentHeat;
-            
-            // === ROOM LATENT HEAT SUB-TOTAL ===
-            const roomLatent = infiltrationLatent + freshAirLatent + occupantLatent;
-            
-            // === APPLY SAFETY FACTORS (+5%) ===
-            const effectiveSensible = roomSensible * 1.05;
-            const effectiveLatent = roomLatent * 1.05;
-            
-            // === OUTSIDE AIR HEAT GAIN (with 5% safety) ===
-            const outsideAirHeat = totalFreshAir * 1.05;
-            
-            // === GRAND TOTAL HEAT LOAD ===
-            const grandTotal = effectiveSensible + effectiveLatent + outsideAirHeat;
-            
-            // === TR CALCULATION ===
-            const requiredTR = (grandTotal / 12000).toFixed(2);
-            
-            // Recommended TR (round up to standard sizes)
-            const standardSizes = [0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10];
-            const recommendedTR = standardSizes.find(size => size >= parseFloat(requiredTR)) || 
-                                 Math.ceil(parseFloat(requiredTR));
-            
-            // === DEHUMIDIFIED AIR CFM (Professional calculation) ===
-            // Assuming ADP = 55°F, Inside = 75°F
-            const adp = 55;
-            const insideTemp = climate.insideDBT;
-            const dehumidifiedRise = (insideTemp - adp) * 0.9;  // 18°F × 0.9 = 16.2°F
-            const cfm = Math.round(effectiveSensible / (dehumidifiedRise * 1.08));
-            const cfmPerTR = (cfm / parseFloat(requiredTR)).toFixed(0);
-            
-            return {
-                floorNumber: roomData.floorNumber,
-                roomName: roomData.roomName,
-                area: area,
-                totalHeatLoad: Math.round(grandTotal),
-                totalWatts: Math.round(grandTotal / 3.412),
-                requiredTR: requiredTR,
-                recommendedTR: recommendedTR,
-                cfm: cfm,
-                cfmPerTR: cfmPerTR,
-                climateInfo: {
-                    location: roomData.location,
-                    outsideDBT: climate.outsideDBT,
-                    insideDBT: climate.insideDBT,
-                    deltaT: dt
-                },
-                breakdown: {
-                    solarGain: Math.round(solarGain),
-                    wallTransmission: Math.round(wallTransmission),
-                    glassTransmission: Math.round(glassTransmission),
-                    ceilingFloorTransmission: Math.round(ceilingTransmission + floorTransmission),
-                    infiltration: Math.round(totalInfiltration),
-                    freshAir: Math.round(totalFreshAir),
-                    occupantLoad: Math.round(occupantLoad),
-                    lightingHeat: Math.round(lightingHeat),
-                    equipmentHeat: Math.round(equipmentHeat),
-                    sensibleTotal: Math.round(effectiveSensible),
-                    latentTotal: Math.round(effectiveLatent)
-                },
-                details: {
-                    length: roomData.length,
-                    width: roomData.width,
-                    height: roomData.height,
-                    occupants: roomData.occupants,
-                    wallType: roomData.wallType,
-                    ceilingType: roomData.ceilingType,
-                    glassType: roomData.glassType,
-                    orientation: roomData.orientation,
-                    windowArea: roomData.windowArea,
-                    infiltrationCFM: Math.round(infiltrationCFM),
-                    freshAirCFM: Math.round(freshAirCFM)
-                }
-            };
+            return runEngine({ floorNumber: roomData.floorNumber, room }, roomData.location);
         }
-        
+
+
         // Export functionality
         document.getElementById('exportBtn').addEventListener('click', exportReport);
         
@@ -1864,7 +1656,7 @@
             const overallTotalHeatLoad = Object.values(floorGroups).reduce((sum, floor) => sum + floor.totalHeatLoad, 0);
             const overallTotalArea = Object.values(floorGroups).reduce((sum, floor) => sum + floor.totalArea, 0);
             
-            const safetyTR = overallTotalTR * 1.2;
+            const safetyTR = overallTotalTR; // room loads already include the safety factor
             const standardSizes = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
             const recommendedOverallTR = standardSizes.find(size => size >= safetyTR) || Math.ceil(safetyTR);
             
@@ -1901,14 +1693,14 @@ Total Required TR:                 ${overallTotalTR.toFixed(2)} TR
 RECOMMENDED SYSTEM CAPACITY
 ───────────────────────────────────────────────────────────────
 Overall Building Capacity:         ${recommendedOverallTR} TR
-                                   (Includes 20% safety factor)
+                                   (Room loads include a 5% safety factor)
 
 FLOOR-WISE BREAKDOWN
 ═══════════════════════════════════════════════════════════════
 `;
             
             Object.entries(floorGroups).forEach(([floor, data]) => {
-                const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR * 1.2) || Math.ceil(data.totalTR * 1.2);
+                const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR) || Math.ceil(data.totalTR);
                 report += `
 ${floorNames[floor] || floor}
 ───────────────────────────────────────────────────────────────
@@ -1949,7 +1741,7 @@ VRF SYSTEM (Recommended for Multi-Floor):
 - Total Outdoor Unit Capacity:     ${recommendedOverallTR} TR
 - Indoor Units:                    ${rooms.length} units (as per floor plan)
 ${Object.entries(floorGroups).map(([floor, data]) => {
-    const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR * 1.2) || Math.ceil(data.totalTR * 1.2);
+    const floorRecommendedTR = standardSizes.find(size => size >= data.totalTR) || Math.ceil(data.totalTR);
     return `  - ${floorNames[floor]}: ${floorRecommendedTR} TR capacity`;
 }).join('\n')}
 
@@ -1966,7 +1758,7 @@ COMPLIANCE & STANDARDS
 
 NOTES
 ───────────────────────────────────────────────────────────────
-1. All calculations include 20% safety factor
+1. Room loads include a 5% safety factor; no further margin is added
 2. VRF system recommended for better efficiency and zoning
 3. Consider energy-efficient equipment (5-star rated)
 4. Final design should be verified by licensed MEP consultant
