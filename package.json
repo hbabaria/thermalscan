@@ -1,0 +1,12 @@
+{
+  "name": "thermalscan",
+  "version": "0.1.0",
+  "description": "Free, open-source HVAC cooling load calculator: engineering drawing in, room-by-room cooling load report out.",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
