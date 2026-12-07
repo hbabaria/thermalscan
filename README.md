@@ -6,18 +6,17 @@ Everything runs in the browser. There is no server, no account and no paid servi
 
 ## Use it
 
-Open `heat-load-calculator.html` in a browser (double-clicking the file works), or serve the folder with any static host such as GitHub Pages.
+Live at **https://hbabaria.github.io/thermalscan/**. You can also open `index.html` in a browser (double-clicking the file works) or serve the folder with any static host.
 
-- **Single room:** fill in the form and press *Calculate Heat Load*. *Add Another Room* builds up a project.
-- **From drawings:** drop PDF floor plans or scanned images, one per floor. ThermalScan reads room names and sizes (for example `MASTER BEDROOM` with `25'-6" X 25'-9"`, `4200 X 3600` or `4.2 x 3.6 M`). It uses the PDF's text layer, or OCR (Tesseract.js) for scans. The floor comes from the file name, such as "Ground Floor" or "FF". Rooms are listed in a review table where you:
-  - untick rooms that are not air-conditioned (toilets, decks and parking start unticked);
-  - fix sizes and height (double-height spaces);
-  - set which corner of the building the room is on, its glass as a percentage of the external walls, and what is above it.
+1. **Upload** PDF floor plans or scanned images, one per floor. ThermalScan reads room names and sizes, for example `MASTER BEDROOM` with `25'-6" X 25'-9"`, `4200 X 3600` or `4.2 x 3.6 M`. It uses the PDF's text layer, or OCR (Tesseract.js) for scans. The floor comes from the file name, such as "Ground Floor" or "FF". You can also add rooms by hand.
+2. **Check rooms** in the review table:
+   - untick rooms that are not air-conditioned (toilets, decks and parking start unticked);
+   - fix sizes and height (double-height spaces);
+   - set which corner of the building each room is on, its glass as a percentage of the external walls, and what is above it.
 
-  Then press *Calculate selected rooms*.
-- **Report:** *Cooling Load Report (E-20 sheet)* opens a printable report. Use the browser's print dialog to save it as PDF.
-
-`index.html` is a design mock-up for the next UI and does not calculate anything yet.
+   Also set the project's city, wall construction and glass type.
+3. **Calculate:** shows the total TR, a breakdown of where the heat comes from, and a room schedule.
+4. **Report:** opens the printable room-by-room report (save it as PDF from the print dialog), or exports a CSV for Excel.
 
 ## The report
 
@@ -29,7 +28,7 @@ The report follows the Carrier E-20 / ISHRAE room heat load sheet that Indian ME
 
 ## Calculation engine
 
-`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/report.js` renders the report. Both are plain JavaScript with no dependencies.
+`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/drawing.js` finds rooms in drawing text, `src/reader.js` gets that text in the browser (pdf.js or OCR), and `src/report.js` renders the report. All are plain JavaScript with no build step.
 
 Main assumptions, all adjustable through `settings`:
 

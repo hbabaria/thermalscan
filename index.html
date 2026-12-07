@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ThermalCalc Pro - Professional HVAC Heat Load Calculator</title>
+    <title>ThermalScan – free HVAC cooling load calculator</title>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Cabinet+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
     <style>
@@ -660,18 +659,45 @@
                 transform: rotate(90deg);
             }
         }
+            .card-sub { font-size: 0.875rem; color: var(--text-secondary); margin: 0; }
+        .files-list { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .file-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+        .file-name { font-weight: 600; }
+        .file-status { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.15rem; }
+        .btn-small { padding: 0.4rem 0.9rem; font-size: 0.8rem; }
+        .upload-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+        .review-help { color: var(--text-secondary); font-size: 0.9rem; margin: 1.5rem 0 1rem; }
+        .review-scroll { overflow-x: auto; }
+        .review-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .review-table th { text-align: left; padding: 0.5rem 0.4rem; border-bottom: 2px solid var(--border); white-space: nowrap; color: var(--text-secondary); font-weight: 600; }
+        .review-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border-light); }
+        .review-table input[type=number] { width: 4.5rem; padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; }
+        .review-table input.name { width: 11rem; padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; }
+        .review-table select { padding: 0.3rem; border: 1px solid var(--border); border-radius: 6px; min-width: 7.5rem; }
+        .review-table tr.excluded td { opacity: 0.45; }
+        .review-table td.muted { color: var(--text-tertiary); font-family: var(--mono); white-space: nowrap; }
+        .review-table.schedule td { font-family: var(--mono); }
+        .review-table.schedule td:first-child, .review-table.schedule td:nth-child(2) { font-family: var(--sans); }
+        .row-delete { border: none; background: none; color: var(--text-tertiary); cursor: pointer; font-size: 1rem; }
+        .row-delete:hover { color: var(--error); }
+        .review-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; gap: 1rem; flex-wrap: wrap; }
+        footer a { color: inherit; }
     </style>
+    <script src="src/engine.js"></script>
+    <script src="src/drawing.js"></script>
+    <script src="src/reader.js"></script>
+    <script src="src/report.js"></script>
 </head>
 <body>
     <header>
         <div class="header-content">
             <div class="logo">
                 <div class="logo-icon">🌡</div>
-                <div class="logo-text">ThermalCalc Pro</div>
+                <div class="logo-text">ThermalScan</div>
             </div>
             <div class="header-badges">
-                <div class="badge">ISHRAE · NBC 2016</div>
-                <div class="badge secondary">Professional MEP Tool</div>
+                <div class="badge">ISHRAE · E-20 method</div>
+                <div class="badge secondary">Free &amp; open source</div>
             </div>
         </div>
     </header>
@@ -680,903 +706,517 @@
         <div class="hero">
             <div class="hero-tag">
                 <span>⚡</span>
-                <span>AI-Powered Heat Load Calculator</span>
+                <span>Drawing in, cooling load report out</span>
             </div>
             <h1>
-                Professional HVAC<br>
-                <span class="gradient-text">Design Made Simple</span>
+                HVAC Cooling Load<br>
+                <span class="gradient-text">From Your Floor Plans</span>
             </h1>
             <p class="hero-description">
-                Extract room data from CAD drawings, calculate accurate heat loads for 27 Indian cities, 
-                and generate professional reports. Validated against MEP consultant calculations.
+                Read rooms from PDF or scanned floor plans, check them, and get a room-by-room cooling load
+                report for 27 Indian cities. Calibrated against an MEP consultant's E-20 heat load sheet.
+                Runs entirely in your browser.
             </p>
         </div>
 
-        <!-- Progress Steps -->
         <div class="progress-steps" id="progressSteps">
-            <div class="step active" id="step1">
-                <div class="step-number">1</div>
-                <span>Upload & Extract</span>
-            </div>
+            <div class="step active" id="step1"><div class="step-number">1</div><span>Upload drawings</span></div>
             <div class="step-connector"></div>
-            <div class="step" id="step2">
-                <div class="step-number">2</div>
-                <span>Configure</span>
-            </div>
+            <div class="step" id="step2"><div class="step-number">2</div><span>Check rooms</span></div>
             <div class="step-connector"></div>
-            <div class="step" id="step3">
-                <div class="step-number">3</div>
-                <span>Calculate</span>
-            </div>
+            <div class="step" id="step3"><div class="step-number">3</div><span>Calculate</span></div>
             <div class="step-connector"></div>
-            <div class="step" id="step4">
-                <div class="step-number">4</div>
-                <span>Review & Export</span>
+            <div class="step" id="step4"><div class="step-number">4</div><span>Report</span></div>
+        </div>
+
+        <!-- 1. Upload -->
+        <div class="card" id="uploadSection">
+            <div class="card-header">
+                <div class="card-icon">📐</div>
+                <div>
+                    <h3>Upload floor plans</h3>
+                    <p class="card-sub">One file per floor. The floor is taken from the file name (for example "Ground Floor" or "FF").</p>
+                </div>
+            </div>
+            <div class="upload-zone" id="uploadZone">
+                <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg" style="display: none;" multiple>
+                <div class="upload-icon">📄</div>
+                <h3 id="uploadTitle">Drop your floor plans here</h3>
+                <p id="uploadHint">or click to browse files</p>
+                <div class="format-badges">
+                    <span class="format-badge">PDF</span>
+                    <span class="format-badge">Scanned PNG / JPG (OCR)</span>
+                    <span class="format-badge">Multiple floors</span>
+                </div>
+            </div>
+            <div id="filesList" class="files-list"></div>
+            <div class="upload-actions">
+                <button class="btn btn-secondary" onclick="addManualRoom()">➕ Add a room by hand</button>
+                <button class="btn btn-primary hidden" id="toReviewBtn" onclick="showReview()">Check rooms →</button>
             </div>
         </div>
 
-        <!-- Mode Selection -->
-        <div class="mode-tabs">
-            <button class="tab-btn active" id="singleTab" onclick="setMode('single')">
-                <span>🏢</span>
-                <span>Single Building</span>
-            </button>
-            <button class="tab-btn" id="campusTab" onclick="setMode('campus')">
-                <span>🏙</span>
-                <span>Multi-Building Campus</span>
-            </button>
-        </div>
-
-        <!-- Single Building Mode -->
-        <div id="singleMode">
-            <!-- Upload Section -->
-            <div class="card" id="uploadSection">
-                <div class="card-header">
-                    <div class="card-icon">📐</div>
-                    <div>
-                        <h3>Upload Architectural Drawing</h3>
-                        <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">Floor plans, elevations, or site plans</p>
-                    </div>
-                </div>
-                
-                <div class="upload-zone" id="uploadZone">
-                    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg" style="display: none;" multiple>
-                    <div class="upload-icon">📄</div>
-                    <h3>Drop your CAD drawings here</h3>
-                    <p>or click to browse files</p>
-                    <div class="format-badges">
-                        <span class="format-badge">PDF</span>
-                        <span class="format-badge">PNG</span>
-                        <span class="format-badge">JPG</span>
-                        <span class="format-badge">Multiple Files Supported</span>
-                    </div>
-                </div>
-                
-                <div id="extractedPreview" class="hidden" style="margin-top: 1.5rem;">
-                    <h4 style="margin-bottom: 1rem;">📋 Extracted Rooms</h4>
-                    <div id="extractedRooms"></div>
-                    <button class="btn btn-primary" style="width: 100%; margin-top: 1rem;" onclick="proceedToConfig()">
-                        Continue to Configuration →
-                    </button>
+        <!-- 2. Review -->
+        <div class="card hidden" id="reviewSection" style="margin-top: 2rem;">
+            <div class="card-header">
+                <div class="card-icon">🔎</div>
+                <div>
+                    <h3>Check rooms and project settings</h3>
+                    <p class="card-sub">A floor plan does not show glass areas or which walls face outside, so set them here.</p>
                 </div>
             </div>
-
-            <!-- Configuration Section -->
-            <div class="card hidden" id="configSection" style="margin-top: 2rem;">
-                <div class="card-header">
-                    <div class="card-icon">⚙️</div>
-                    <div>
-                        <h3>Project Configuration</h3>
-                        <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">Set location and design parameters</p>
-                    </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Project name</label>
+                    <input type="text" id="projectName" placeholder="e.g., Bungalow at Bopal">
                 </div>
-                
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label>Project Name</label>
-                        <input type="text" id="projectName" placeholder="e.g., Navrangpura Office Tower">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>City / Location</label>
-                        <select id="citySelect">
-                            <optgroup label="Hot & Dry">
-                                <option value="ahmedabad">Ahmedabad (111°F)</option>
-                                <option value="delhi">Delhi (113°F)</option>
-                                <option value="jaipur">Jaipur (111°F)</option>
-                            </optgroup>
-                            <optgroup label="Warm & Humid">
-                                <option value="mumbai">Mumbai (95°F)</option>
-                                <option value="chennai">Chennai (100°F)</option>
-                                <option value="kolkata">Kolkata (100°F)</option>
-                            </optgroup>
-                            <optgroup label="Composite">
-                                <option value="bangalore">Bangalore (97°F)</option>
-                                <option value="pune">Pune (102°F)</option>
-                                <option value="hyderabad">Hyderabad (108°F)</option>
-                            </optgroup>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>Building Type</label>
-                        <select id="buildingType">
-                            <option value="office">Office Building</option>
-                            <option value="retail">Retail / Mall</option>
-                            <option value="hotel">Hotel</option>
-                            <option value="hospital">Hospital</option>
-                            <option value="residential">Residential</option>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>Wall Construction</label>
-                        <select id="wallType">
-                            <option value="exposed_brick">230mm Brick + Plaster</option>
-                            <option value="insulated">Cavity Wall + Insulation</option>
-                            <option value="concrete">RCC Wall</option>
-                        </select>
-                    </div>
+                <div class="form-group">
+                    <label>City</label>
+                    <select id="citySelect"></select>
                 </div>
-                
-                <div style="margin-top: 2rem; display: flex; gap: 1rem; justify-content: flex-end;">
-                    <button class="btn btn-secondary" onclick="backToUpload()">← Back</button>
-                    <button class="btn btn-primary" onclick="calculateAll()">🔥 Calculate Heat Loads →</button>
+                <div class="form-group">
+                    <label>Wall construction</label>
+                    <select id="wallType">
+                        <option value="exposed_brick">230 mm brick + plaster (U 0.41)</option>
+                        <option value="insulated">Wall with 50 mm insulation (U 0.088)</option>
+                        <option value="concrete">RCC wall (U 0.55)</option>
+                        <option value="lightweight">AAC / lightweight block (U 0.35)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Glass</label>
+                    <select id="glassType">
+                        <option value="clear_with_blinds">Clear glass with blinds or curtains (0.25)</option>
+                        <option value="clear_bare">Clear glass, no shading (0.52)</option>
+                        <option value="low_e">Low-E glass (0.35)</option>
+                    </select>
                 </div>
             </div>
-
-            <!-- Results Section -->
-            <div id="resultsSection" class="hidden" style="margin-top: 2rem;">
-                <div class="results-hero">
-                    <div class="results-hero-content">
-                        <div class="results-label">Total Required Capacity</div>
-                        <div class="results-value" id="totalTR">0</div>
-                        <div class="results-unit">TR</div>
-                        <div class="results-subtext" id="resultsSummary">—</div>
-                    </div>
-                </div>
-
-                <div class="results-grid">
-                    <div class="result-card">
-                        <div class="result-card-icon">🔥</div>
-                        <div class="result-card-label">Total Heat Load</div>
-                        <div class="result-card-value" id="totalBTU">0</div>
-                        <div class="result-card-unit">BTU/hr</div>
-                    </div>
-                    
-                    <div class="result-card">
-                        <div class="result-card-icon">📏</div>
-                        <div class="result-card-label">Total Area</div>
-                        <div class="result-card-value" id="totalArea">0</div>
-                        <div class="result-card-unit">sq.ft</div>
-                    </div>
-                    
-                    <div class="result-card">
-                        <div class="result-card-icon">🏠</div>
-                        <div class="result-card-label">Total Rooms</div>
-                        <div class="result-card-value" id="totalRooms">0</div>
-                        <div class="result-card-unit">rooms</div>
-                    </div>
-                    
-                    <div class="result-card">
-                        <div class="result-card-icon">💨</div>
-                        <div class="result-card-label">Airflow (CFM)</div>
-                        <div class="result-card-value" id="totalCFM">0</div>
-                        <div class="result-card-unit">CFM</div>
-                    </div>
-                </div>
-
-                <div class="breakdown-chart">
-                    <h3>📊 Heat Load Breakdown</h3>
-                    <canvas id="breakdownChart" style="max-height: 300px;"></canvas>
-                </div>
-
-                <div style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
-                    <button class="btn btn-accent" onclick="exportPDF()">
-                        📥 Download PDF Report
-                    </button>
-                    <button class="btn btn-secondary" onclick="exportExcel()">
-                        📊 Export to Excel
-                    </button>
-                    <button class="btn btn-secondary" onclick="startOver()">
-                        🔄 Start New Project
-                    </button>
+            <p class="review-help">Each room is taken as a corner room: pick which corner of the building it is on, its glass as a percentage of the external walls, and what is above it. Untick rooms that are not air-conditioned. Set the height of double-height spaces.</p>
+            <div class="review-scroll">
+                <table class="review-table">
+                    <thead><tr>
+                        <th>AC</th><th>Room</th><th>Floor</th><th>Length ft</th><th>Width ft</th><th>Height ft</th><th>People</th>
+                        <th>External walls</th><th>Glass %</th><th>Above</th><th>Equipment W</th><th>From drawing</th><th></th>
+                    </tr></thead>
+                    <tbody id="reviewBody"></tbody>
+                </table>
+            </div>
+            <div class="review-actions">
+                <span id="reviewCount" class="card-sub"></span>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <button class="btn btn-secondary" onclick="addManualRoom()">➕ Add room</button>
+                    <button class="btn btn-primary" onclick="calculateAll()">🔥 Calculate cooling load →</button>
                 </div>
             </div>
         </div>
 
-        <!-- Campus Mode -->
-        <div id="campusMode" class="hidden">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">🏙</div>
-                    <div>
-                        <h3>Campus Project Setup</h3>
-                        <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">Multiple buildings with centralized system planning</p>
-                    </div>
+        <!-- 3/4. Results -->
+        <div id="resultsSection" class="hidden" style="margin-top: 2rem;">
+            <div class="results-hero">
+                <div class="results-hero-content">
+                    <div class="results-label">Total cooling load</div>
+                    <div class="results-value" id="totalTR">0</div>
+                    <div class="results-unit">TR</div>
+                    <div class="results-subtext" id="resultsSummary">—</div>
                 </div>
-                
-                <div class="form-grid" style="margin-bottom: 2rem;">
-                    <div class="form-group">
-                        <label>Campus Name</label>
-                        <input type="text" id="campusName" placeholder="e.g., Infosys SEZ Ahmedabad">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>City</label>
-                        <select id="campusCity">
-                            <option value="ahmedabad">Ahmedabad</option>
-                            <option value="bangalore">Bangalore</option>
-                            <option value="pune">Pune</option>
-                        </select>
-                    </div>
+            </div>
+            <div class="results-grid">
+                <div class="result-card"><div class="result-card-icon">🔥</div><div class="result-card-label">Grand total heat</div><div class="result-card-value" id="totalBTU">0</div><div class="result-card-unit">BTU/hr</div></div>
+                <div class="result-card"><div class="result-card-icon">📏</div><div class="result-card-label">Conditioned area</div><div class="result-card-value" id="totalArea">0</div><div class="result-card-unit">sq.ft</div></div>
+                <div class="result-card"><div class="result-card-icon">🏠</div><div class="result-card-label">Rooms</div><div class="result-card-value" id="totalRooms">0</div><div class="result-card-unit">rooms</div></div>
+                <div class="result-card"><div class="result-card-icon">💨</div><div class="result-card-label">Supply air</div><div class="result-card-value" id="totalCFM">0</div><div class="result-card-unit">CFM</div></div>
+            </div>
+            <div class="breakdown-chart">
+                <h3>📊 Where the heat comes from</h3>
+                <canvas id="breakdownChart" style="max-height: 300px;"></canvas>
+            </div>
+            <div class="card" style="margin-bottom: 2rem;">
+                <div class="card-header"><div class="card-icon">📋</div><div><h3>Room schedule</h3><p class="card-sub" id="warningsNote"></p></div></div>
+                <div class="review-scroll">
+                    <table class="review-table schedule">
+                        <thead><tr><th>Room</th><th>Floor</th><th>Area ft²</th><th>ERSH</th><th>ERLH</th><th>Grand total BTU/hr</th><th>TR</th><th>Unit TR</th><th>Supply CFM</th></tr></thead>
+                        <tbody id="scheduleBody"></tbody>
+                    </table>
                 </div>
-                
-                <div style="text-align: center; padding: 3rem; color: var(--text-secondary);">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">🚧</div>
-                    <h3 style="margin-bottom: 0.5rem;">Campus Mode - Coming Soon</h3>
-                    <p>Multi-building analysis with centralized load management</p>
-                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;">
+                <button class="btn btn-accent" onclick="openReport()">📄 Cooling load report (print / save PDF)</button>
+                <button class="btn btn-secondary" onclick="exportCSV()">📊 Export to Excel (CSV)</button>
+                <button class="btn btn-secondary" onclick="backToReview()">← Edit rooms</button>
+                <button class="btn btn-secondary" onclick="startOver()">🔄 Start new project</button>
             </div>
         </div>
     </div>
 
     <footer>
-        <p><strong>ThermalCalc Pro</strong> - Professional HVAC Heat Load Calculator</p>
+        <p><strong>ThermalScan</strong> · free, open-source HVAC cooling load calculator · <a href="https://github.com/hbabaria/thermalscan">source on GitHub</a></p>
         <p style="margin-top: 0.5rem; opacity: 0.7;">
-            Compliant with NBC 2016, ISHRAE, and ECBC standards. 
-            For professional design verification by licensed MEP consultants.
+            Preliminary design calculation. Check inputs against the drawings and have a qualified HVAC engineer review before selecting equipment.
         </p>
     </footer>
 
     <script>
-        // PDF.js setup
-        if (typeof pdfjsLib !== 'undefined') {
+        if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
         }
+        const { engine, drawing, report, reader } = window.ThermalScan;
 
-        // Application state
-        let currentMode = 'single';
-        let extractedData = {};
-        let calculatedResults = [];
-        let currentStep = 1;
+        const FLOOR_NAMES = {
+            basement: 'Basement', ground: 'Ground Floor', first: 'First Floor', second: 'Second Floor',
+            third: 'Third Floor', fourth: 'Fourth Floor', terrace: 'Terrace / Penthouse'
+        };
+        const FLOOR_ORDER = Object.keys(FLOOR_NAMES);
+        const FACING_OPTIONS = [
+            ['west', 'W + S corner'], ['north', 'N + W corner'], ['east', 'E + N corner'], ['south', 'S + E corner'],
+            ['northwest', 'NW + SW corner'], ['southwest', 'SW + SE corner'], ['northeast', 'NE + NW corner'], ['southeast', 'SE + NE corner'],
+            ['internal', 'No external wall']
+        ];
+        const ABOVE_OPTIONS = [
+            ['auto', 'Auto (roof on top floor)'], ['conditioned', 'AC room above'], ['roof_exposed', 'Roof – exposed'],
+            ['roof_insulated', 'Roof – insulated'], ['unconditioned', 'Non-AC space above']
+        ];
+        const CATEGORY_NAMES = {
+            hot_dry: 'Hot & dry', warm_humid: 'Warm & humid', composite: 'Composite',
+            moderate: 'Moderate', coastal_humid: 'Coastal humid', cold: 'Cold'
+        };
 
-        // Mode switching
-        function setMode(mode) {
-            currentMode = mode;
-            document.getElementById('singleTab').classList.toggle('active', mode === 'single');
-            document.getElementById('campusTab').classList.toggle('active', mode === 'campus');
-            document.getElementById('singleMode').classList.toggle('hidden', mode !== 'single');
-            document.getElementById('campusMode').classList.toggle('hidden', mode !== 'campus');
-        }
+        let files = [];        // { id, name, status }
+        let reviewRooms = [];  // rows of the review table
+        let project = null;    // last engine.calculateProject() result
+        let chart = null;
 
-        // Step management
+        // City list from the engine's climate data.
+        (function fillCities() {
+            const select = document.getElementById('citySelect');
+            const groups = {};
+            Object.entries(engine.CLIMATE).forEach(([key, c]) => {
+                (groups[c.category] = groups[c.category] || []).push([key, c]);
+            });
+            Object.entries(CATEGORY_NAMES).forEach(([cat, label]) => {
+                if (!groups[cat]) return;
+                const og = document.createElement('optgroup');
+                og.label = label;
+                groups[cat].forEach(([key, c]) => {
+                    const o = document.createElement('option');
+                    o.value = key;
+                    o.textContent = `${c.name} (${c.outsideDBT}°F)`;
+                    og.appendChild(o);
+                });
+                select.appendChild(og);
+            });
+            select.value = 'ahmedabad';
+        })();
+
         function setStep(step) {
-            currentStep = step;
             for (let i = 1; i <= 4; i++) {
-                const stepEl = document.getElementById(`step${i}`);
-                stepEl.classList.remove('active', 'completed');
-                if (i < step) stepEl.classList.add('completed');
-                if (i === step) stepEl.classList.add('active');
+                const el = document.getElementById(`step${i}`);
+                el.classList.toggle('completed', i < step);
+                el.classList.toggle('active', i === step);
             }
         }
 
-        // Upload handling
+        // ---------------- Upload ----------------
         const uploadZone = document.getElementById('uploadZone');
         const fileInput = document.getElementById('fileInput');
-
         uploadZone.addEventListener('click', () => fileInput.click());
-        
-        uploadZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            uploadZone.classList.add('dragover');
-        });
-        
-        uploadZone.addEventListener('dragleave', () => {
-            uploadZone.classList.remove('dragover');
-        });
-        
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
         uploadZone.addEventListener('drop', (e) => {
             e.preventDefault();
             uploadZone.classList.remove('dragover');
-            handleFiles(e.dataTransfer.files);
+            handleFiles(Array.from(e.dataTransfer.files));
         });
-        
-        fileInput.addEventListener('change', (e) => {
-            handleFiles(e.target.files);
-        });
+        fileInput.addEventListener('change', (e) => { handleFiles(Array.from(e.target.files)); fileInput.value = ''; });
 
-        async function handleFiles(files) {
-            if (files.length === 0) return;
-            
-            setStep(1);
-            document.getElementById('extractedPreview').classList.remove('hidden');
-            const extractedRooms = document.getElementById('extractedRooms');
-            extractedRooms.innerHTML = '<p class="pulse">🔍 Extracting room data from drawings...</p>';
-            
-            // Simulate extraction
-            setTimeout(() => {
-                const mockRooms = [
-                    { name: 'Living Area', length: 28, width: 24, floor: 'Ground' },
-                    { name: 'Master Bedroom', length: 25.5, width: 25.75, floor: 'First' },
-                    { name: 'Kitchen', length: 24.75, width: 20.25, floor: 'Ground' }
-                ];
-                
-                extractedData = { rooms: mockRooms };
-                
-                extractedRooms.innerHTML = mockRooms.map((room, i) => `
-                    <div style="padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 0.5rem;">
-                        <div style="font-weight: 600;">${room.name}</div>
-                        <div style="font-size: 0.875rem; color: var(--text-secondary); font-family: var(--mono);">
-                            ${room.length}' × ${room.width}' | ${room.floor} Floor | ${(room.length * room.width).toFixed(0)} sq.ft
-                        </div>
-                    </div>
-                `).join('');
-            }, 1500);
+        function renderFiles() {
+            const list = document.getElementById('filesList');
+            list.innerHTML = '';
+            files.forEach((f) => {
+                const row = document.createElement('div');
+                row.className = 'file-row';
+                row.innerHTML = '<div><div class="file-name"></div><div class="file-status"></div></div><button class="btn btn-secondary btn-small">Remove</button>';
+                row.querySelector('.file-name').textContent = '📄 ' + f.name;
+                row.querySelector('.file-status').textContent = f.status;
+                row.querySelector('button').onclick = () => removeFile(f.id);
+                list.appendChild(row);
+            });
+            document.getElementById('uploadTitle').textContent = files.length ? `${files.length} file(s) uploaded` : 'Drop your floor plans here';
+            document.getElementById('uploadHint').textContent = files.length ? 'Drop or click to add more floors' : 'or click to browse files';
+            document.getElementById('toReviewBtn').classList.toggle('hidden', reviewRooms.length === 0);
         }
 
-        function proceedToConfig() {
+        async function handleFiles(list) {
+            const accepted = list.filter(f => f.type === 'application/pdf' || f.type.startsWith('image/'));
+            for (const file of accepted) {
+                const f = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 9), name: file.name, status: 'Reading…' };
+                files.push(f);
+                renderFiles();
+                try {
+                    const result = await reader.readDrawing(file, (msg) => { f.status = msg; renderFiles(); });
+                    result.rooms.forEach(r => reviewRooms.push(Object.assign({ fileId: f.id }, r)));
+                    const ac = result.rooms.filter(r => r.include).length;
+                    f.status = `✅ ${result.rooms.length} room(s) found, ${ac} air-conditioned${result.ocr ? ' (read by OCR)' : ''}` +
+                        (result.missingSizes.length ? ` · labels without a size: ${result.missingSizes.join(', ')}` : '');
+                } catch (err) {
+                    console.error(err);
+                    f.status = `⚠️ ${err.message}`;
+                }
+                renderFiles();
+                renderReview();
+            }
+            if (reviewRooms.length) showReview();
+        }
+
+        function removeFile(id) {
+            files = files.filter(f => f.id !== id);
+            reviewRooms = reviewRooms.filter(r => r.fileId !== id);
+            renderFiles();
+            renderReview();
+        }
+
+        // ---------------- Review ----------------
+        function options(list, selected) {
+            return list.map(([v, label]) => `<option value="${v}"${v === selected ? ' selected' : ''}>${label}</option>`).join('');
+        }
+
+        function addManualRoom() {
+            reviewRooms.push({
+                fileId: null, include: true, name: `Room ${reviewRooms.length + 1}`, type: 'bedroom', floor: 'ground',
+                length: 14, width: 12, height: 12, occupants: 2, equipmentWatts: 100,
+                facing: 'west', windowToWallRatio: 0.2, above: 'auto', sizeText: 'added by hand'
+            });
+            renderFiles();
+            renderReview();
+            showReview();
+        }
+
+        function showReview() {
+            document.getElementById('reviewSection').classList.remove('hidden');
             setStep(2);
-            document.getElementById('uploadSection').classList.add('hidden');
-            document.getElementById('configSection').classList.remove('hidden');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.getElementById('reviewSection').scrollIntoView({ behavior: 'smooth' });
         }
 
-        function backToUpload() {
-            setStep(1);
-            document.getElementById('uploadSection').classList.remove('hidden');
-            document.getElementById('configSection').classList.add('hidden');
+        function renderReview() {
+            const body = document.getElementById('reviewBody');
+            body.innerHTML = reviewRooms.map((r, i) => `
+                <tr class="${r.include ? '' : 'excluded'}">
+                    <td><input type="checkbox" data-i="${i}" data-k="include" ${r.include ? 'checked' : ''}></td>
+                    <td><input type="text" data-i="${i}" data-k="name" class="name"></td>
+                    <td><select data-i="${i}" data-k="floor">${options(Object.entries(FLOOR_NAMES), r.floor)}</select></td>
+                    <td><input type="number" step="0.25" min="1" data-i="${i}" data-k="length" value="${r.length}"></td>
+                    <td><input type="number" step="0.25" min="1" data-i="${i}" data-k="width" value="${r.width}"></td>
+                    <td><input type="number" step="0.5" min="7" data-i="${i}" data-k="height" value="${r.height}"></td>
+                    <td><input type="number" step="1" min="0" data-i="${i}" data-k="occupants" value="${r.occupants}"></td>
+                    <td><select data-i="${i}" data-k="facing">${options(FACING_OPTIONS, r.facing)}</select></td>
+                    <td><input type="number" step="5" min="0" max="100" data-i="${i}" data-k="glassPct" value="${Math.round(r.windowToWallRatio * 100)}"></td>
+                    <td><select data-i="${i}" data-k="above">${options(ABOVE_OPTIONS, r.above)}</select></td>
+                    <td><input type="number" step="50" min="0" data-i="${i}" data-k="equipmentWatts" value="${r.equipmentWatts}"></td>
+                    <td class="muted"></td>
+                    <td><button class="row-delete" data-i="${i}" title="Remove row">✕</button></td>
+                </tr>`).join('');
+            // Text read from a drawing goes in as values, never as HTML.
+            body.querySelectorAll('input.name').forEach(el => { el.value = reviewRooms[+el.dataset.i].name; });
+            body.querySelectorAll('td.muted').forEach((el, i) => { el.textContent = reviewRooms[i].sizeText || ''; });
+            const n = reviewRooms.filter(r => r.include).length;
+            document.getElementById('reviewCount').textContent = `${n} of ${reviewRooms.length} rooms selected for air conditioning`;
         }
 
+        document.getElementById('reviewBody').addEventListener('change', (e) => {
+            const el = e.target;
+            const r = reviewRooms[+el.dataset.i];
+            if (!r) return;
+            const k = el.dataset.k;
+            if (k === 'include') { r.include = el.checked; renderReview(); return; }
+            if (k === 'glassPct') r.windowToWallRatio = Math.max(0, Math.min(100, parseFloat(el.value) || 0)) / 100;
+            else if (['length', 'width', 'height', 'occupants', 'equipmentWatts'].includes(k)) r[k] = parseFloat(el.value) || 0;
+            else r[k] = el.value;
+        });
+        document.getElementById('reviewBody').addEventListener('click', (e) => {
+            if (!e.target.classList.contains('row-delete')) return;
+            reviewRooms.splice(+e.target.dataset.i, 1);
+            renderReview();
+            renderFiles();
+        });
+
+        function toEngineRoom(r, topFloor) {
+            const room = {
+                name: r.name,
+                floor: FLOOR_NAMES[r.floor] || r.floor,
+                length: r.length,
+                width: r.width,
+                height: r.height,
+                occupants: r.occupants,
+                equipmentWatts: r.equipmentWatts,
+                kitchenWatts: r.type === 'kitchen' ? 1000 : 0,
+                wallConstruction: document.getElementById('wallType').value,
+                facing: r.facing === 'internal' ? 'west' : r.facing,
+                windowToWallRatio: r.windowToWallRatio,
+                above: r.above === 'auto' ? (r.floor === topFloor ? 'roof_exposed' : 'conditioned') : r.above,
+                below: r.floor === 'ground' || r.floor === 'basement' ? 'ground' : 'conditioned'
+            };
+            if (r.facing === 'internal') {
+                const L = Math.max(r.length, r.width);
+                const W = Math.min(r.length, r.width);
+                room.walls = [L, W, L, W].map(length => ({ length, type: 'partition_unconditioned' }));
+                room.windows = [];
+            }
+            return room;
+        }
+
+        // ---------------- Calculate ----------------
         function calculateAll() {
-            setStep(3);
-            
-            // Simulate calculation
-            setTimeout(() => {
-                const totalTR = 45.8;
-                const totalBTU = 549600;
-                const totalArea = 7546;
-                const totalRooms = extractedData.rooms.length;
-                const totalCFM = 15400;
-                
-                document.getElementById('totalTR').textContent = totalTR.toFixed(1);
-                document.getElementById('totalBTU').textContent = totalBTU.toLocaleString();
-                document.getElementById('totalArea').textContent = totalArea.toLocaleString();
-                document.getElementById('totalRooms').textContent = totalRooms;
-                document.getElementById('totalCFM').textContent = totalCFM.toLocaleString();
-                document.getElementById('resultsSummary').textContent = 
-                    `${totalRooms} rooms across ${extractedData.rooms.length} floors • Ahmedabad (111.2°F design)`;
-                
-                document.getElementById('configSection').classList.add('hidden');
-                document.getElementById('resultsSection').classList.remove('hidden');
-                
-                setStep(4);
-                createBreakdownChart();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }, 2000);
+            const selected = reviewRooms.filter(r => r.include);
+            if (selected.length === 0) {
+                alert('Tick at least one room to air-condition.');
+                return;
+            }
+            const topFloor = selected.map(r => r.floor).sort((a, b) => FLOOR_ORDER.indexOf(a) - FLOOR_ORDER.indexOf(b)).pop();
+            try {
+                project = engine.calculateProject({
+                    name: document.getElementById('projectName').value.trim() || 'Cooling load calculation',
+                    city: document.getElementById('citySelect').value,
+                    settings: { glassShading: document.getElementById('glassType').value },
+                    rooms: selected.map(r => toEngineRoom(r, topFloor))
+                });
+            } catch (err) {
+                alert(err.message);
+                return;
+            }
+            showResults();
         }
 
-        function createBreakdownChart() {
-            const ctx = document.getElementById('breakdownChart');
-            new Chart(ctx, {
+        const int = (n) => Math.round(n).toLocaleString('en-IN');
+
+        function showResults() {
+            const b = project.building;
+            document.getElementById('totalTR').textContent = b.tr.toFixed(1);
+            document.getElementById('totalBTU').textContent = int(b.grandTotal);
+            document.getElementById('totalArea').textContent = int(b.area);
+            document.getElementById('totalRooms').textContent = b.rooms;
+            document.getElementById('totalCFM').textContent = int(b.supplyCfm);
+            const floors = Object.keys(project.floors).length;
+            document.getElementById('resultsSummary').textContent =
+                `${b.rooms} rooms on ${floors} floor(s) · ${project.conditions.cityName} (${project.conditions.outsideDBT}°F design) · ${b.tr > 0 ? int(b.area / b.tr) : 0} sq.ft per TR`;
+
+            const body = document.getElementById('scheduleBody');
+            body.innerHTML = '';
+            project.rooms.forEach((r) => {
+                const tr = document.createElement('tr');
+                [r.name + (r.assumedEnvelope ? ' *' : ''), r.floor, int(r.dimensions.area), int(r.totals.ersh), int(r.totals.erlh),
+                    int(r.totals.grandTotal), r.totals.tr.toFixed(2), r.totals.recommendedTR, int(r.totals.supplyCfm)]
+                    .forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+                body.appendChild(tr);
+            });
+            document.getElementById('warningsNote').textContent = project.rooms.some(r => r.assumedEnvelope)
+                ? '* External walls and glass assumed from your corner and glass % choices. The report lists the points to check.'
+                : 'Room-by-room results. Open the report for the full E-20 sheets.';
+
+            drawChart();
+            document.getElementById('resultsSection').classList.remove('hidden');
+            setStep(4);
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function breakdown() {
+            const sum = (f) => project.rooms.reduce((t, r) => t + f(r), 0);
+            const sf = (r) => r.totals.ersh / Math.max(1, r.totals.roomSensibleSubtotal);
+            const sfl = (r) => r.totals.erlh / Math.max(1, r.totals.roomLatentSubtotal);
+            return [
+                ['Solar gain – glass', sum(r => r.totals.solar * sf(r))],
+                ['Walls & roof', sum(r => (r.totals.wallTrans + r.totals.roofTrans) * sf(r))],
+                ['Glass conduction', sum(r => r.totals.glassTrans * sf(r))],
+                ['Partitions, ceiling, floor', sum(r => (r.totals.partitionTrans + r.totals.ceilingTrans + r.totals.floorTrans) * sf(r))],
+                ['Infiltration', sum(r => r.air.infiltration.sensible * sf(r) + r.air.infiltration.latent * sfl(r))],
+                ['Outside air', sum(r => r.totals.outsideAirHeat + r.totals.oaBypassSensible * sf(r) + r.totals.oaBypassLatent * sfl(r))],
+                ['People', sum(r => r.internal.peopleSensible.btuh * sf(r) + r.internal.peopleLatent.btuh * sfl(r))],
+                ['Lighting', sum(r => r.internal.lighting.btuh * sf(r))],
+                ['Equipment', sum(r => r.internal.equipment.btuh * sf(r) + r.internal.kitchenSensible.btuh * sf(r) + r.internal.kitchenLatent.btuh * sfl(r))]
+            ];
+        }
+
+        function drawChart() {
+            const data = breakdown();
+            if (!window.Chart) return;
+            if (chart) chart.destroy();
+            chart = new Chart(document.getElementById('breakdownChart'), {
                 type: 'bar',
                 data: {
-                    labels: ['Solar Gain', 'Wall Trans.', 'Glass Trans.', 'Ceiling/Floor', 'Infiltration', 'Fresh Air', 'Occupants', 'Lighting', 'Equipment'],
-                    datasets: [{
-                        label: 'Heat Load (BTU/hr)',
-                        data: [85000, 92000, 78000, 65000, 48000, 72000, 54000, 35000, 20000],
-                        backgroundColor: [
-                            'rgba(255, 107, 53, 0.8)',
-                            'rgba(10, 77, 60, 0.8)',
-                            'rgba(59, 130, 246, 0.8)',
-                            'rgba(16, 185, 129, 0.8)',
-                            'rgba(245, 158, 11, 0.8)',
-                            'rgba(139, 92, 246, 0.8)',
-                            'rgba(236, 72, 153, 0.8)',
-                            'rgba(6, 182, 212, 0.8)',
-                            'rgba(251, 146, 60, 0.8)'
-                        ],
-                        borderRadius: 8,
-                        borderWidth: 0
-                    }]
+                    labels: data.map(d => d[0]),
+                    datasets: [{ label: 'BTU/hr', data: data.map(d => Math.round(d[1])), backgroundColor: 'rgba(10, 77, 60, 0.8)', borderRadius: 8 }]
                 },
                 options: {
                     responsive: true,
-                    maintainAspectRatio: true,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            grid: {
-                                color: 'rgba(0, 0, 0, 0.05)'
-                            }
-                        },
-                        x: {
-                            grid: {
-                                display: false
-                            }
-                        }
-                    }
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${int(c.raw)} BTU/hr` } } },
+                    scales: { y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } }, x: { grid: { display: false } } }
                 }
             });
         }
 
-        function exportPDF() {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF();
-            
-            // Get data
-            const projectName = document.getElementById('projectName').value || 'Untitled Project';
-            const city = document.getElementById('citySelect').selectedOptions[0].text;
-            const totalTR = document.getElementById('totalTR').textContent;
-            const totalBTU = document.getElementById('totalBTU').textContent;
-            const totalArea = document.getElementById('totalArea').textContent;
-            const totalRooms = document.getElementById('totalRooms').textContent;
-            const totalCFM = document.getElementById('totalCFM').textContent;
-            
-            // Page setup
-            const pageWidth = doc.internal.pageSize.getWidth();
-            const pageHeight = doc.internal.pageSize.getHeight();
-            const margin = 20;
-            let yPos = margin;
-            
-            // Helper function for page break
-            function checkPageBreak(neededSpace) {
-                if (yPos + neededSpace > pageHeight - margin) {
-                    doc.addPage();
-                    yPos = margin;
-                    return true;
-                }
-                return false;
+        // ---------------- Export ----------------
+        function openReport() {
+            if (!project) return;
+            const html = report.renderReport(project);
+            const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+            const win = window.open(url, '_blank');
+            if (!win) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Cooling_Load_Report.html';
+                a.click();
             }
-            
-            // Header with branding
-            doc.setFillColor(10, 77, 60);
-            doc.rect(0, 0, pageWidth, 40, 'F');
-            
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(24);
-            doc.setFont('helvetica', 'bold');
-            doc.text('ThermalCalc Pro', margin, 20);
-            
-            doc.setFontSize(10);
-            doc.setFont('helvetica', 'normal');
-            doc.text('Professional HVAC Heat Load Calculation Report', margin, 30);
-            
-            yPos = 50;
-            
-            // Project Information
-            doc.setTextColor(0, 0, 0);
-            doc.setFontSize(16);
-            doc.setFont('helvetica', 'bold');
-            doc.text('PROJECT INFORMATION', margin, yPos);
-            yPos += 10;
-            
-            doc.setFontSize(10);
-            doc.setFont('helvetica', 'normal');
-            const projectInfo = [
-                ['Project Name:', projectName],
-                ['Location:', city],
-                ['Date:', new Date().toLocaleDateString()],
-                ['Building Type:', document.getElementById('buildingType').selectedOptions[0].text],
-                ['Wall Construction:', document.getElementById('wallType').selectedOptions[0].text]
-            ];
-            
-            projectInfo.forEach(([label, value]) => {
-                doc.setFont('helvetica', 'bold');
-                doc.text(label, margin, yPos);
-                doc.setFont('helvetica', 'normal');
-                doc.text(value, margin + 50, yPos);
-                yPos += 7;
-            });
-            
-            yPos += 10;
-            checkPageBreak(60);
-            
-            // Summary Results Box
-            doc.setFillColor(255, 107, 53);
-            doc.rect(margin, yPos, pageWidth - 2*margin, 50, 'F');
-            
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(12);
-            doc.setFont('helvetica', 'normal');
-            doc.text('TOTAL REQUIRED CAPACITY', pageWidth/2, yPos + 15, { align: 'center' });
-            
-            doc.setFontSize(32);
-            doc.setFont('helvetica', 'bold');
-            doc.text(totalTR + ' TR', pageWidth/2, yPos + 35, { align: 'center' });
-            
-            yPos += 60;
-            
-            // Key Metrics Grid
-            doc.setTextColor(0, 0, 0);
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text('SUMMARY METRICS', margin, yPos);
-            yPos += 10;
-            
-            const metrics = [
-                ['Total Heat Load:', totalBTU + ' BTU/hr'],
-                ['Total Area:', totalArea + ' sq.ft'],
-                ['Total Rooms:', totalRooms + ' rooms'],
-                ['Total Airflow:', totalCFM + ' CFM']
-            ];
-            
-            doc.setFontSize(10);
-            metrics.forEach(([label, value]) => {
-                doc.setFont('helvetica', 'normal');
-                doc.text(label, margin, yPos);
-                doc.setFont('helvetica', 'bold');
-                doc.text(value, margin + 60, yPos);
-                yPos += 8;
-            });
-            
-            yPos += 10;
-            checkPageBreak(80);
-            
-            // Heat Load Breakdown
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text('HEAT LOAD BREAKDOWN', margin, yPos);
-            yPos += 10;
-            
-            const breakdown = [
-                ['Solar Gain (Glass)', '85,000 BTU/hr', '15.5%'],
-                ['Wall Transmission', '92,000 BTU/hr', '16.7%'],
-                ['Glass Transmission', '78,000 BTU/hr', '14.2%'],
-                ['Ceiling/Floor Transmission', '65,000 BTU/hr', '11.8%'],
-                ['Infiltration', '48,000 BTU/hr', '8.7%'],
-                ['Fresh Air', '72,000 BTU/hr', '13.1%'],
-                ['Occupants', '54,000 BTU/hr', '9.8%'],
-                ['Lighting', '35,000 BTU/hr', '6.4%'],
-                ['Equipment', '20,000 BTU/hr', '3.6%']
-            ];
-            
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'bold');
-            doc.text('Component', margin, yPos);
-            doc.text('Load', margin + 80, yPos);
-            doc.text('% of Total', margin + 130, yPos);
-            yPos += 5;
-            
-            doc.setDrawColor(200, 200, 200);
-            doc.line(margin, yPos, pageWidth - margin, yPos);
-            yPos += 5;
-            
-            doc.setFont('helvetica', 'normal');
-            breakdown.forEach(([component, load, percent]) => {
-                checkPageBreak(10);
-                doc.text(component, margin, yPos);
-                doc.text(load, margin + 80, yPos);
-                doc.text(percent, margin + 130, yPos);
-                yPos += 7;
-            });
-            
-            yPos += 10;
-            checkPageBreak(60);
-            
-            // Room-by-Room Details
-            if (extractedData.rooms && extractedData.rooms.length > 0) {
-                doc.setFontSize(14);
-                doc.setFont('helvetica', 'bold');
-                doc.text('ROOM-BY-ROOM DETAILS', margin, yPos);
-                yPos += 10;
-                
-                doc.setFontSize(9);
-                doc.setFont('helvetica', 'bold');
-                doc.text('Room Name', margin, yPos);
-                doc.text('Dimensions', margin + 60, yPos);
-                doc.text('Area', margin + 110, yPos);
-                doc.text('Est. TR', margin + 140, yPos);
-                yPos += 5;
-                
-                doc.line(margin, yPos, pageWidth - margin, yPos);
-                yPos += 5;
-                
-                doc.setFont('helvetica', 'normal');
-                extractedData.rooms.forEach((room) => {
-                    checkPageBreak(10);
-                    const area = (room.length * room.width).toFixed(0);
-                    const estimatedTR = (area * 0.015).toFixed(1); // Rough estimate
-                    
-                    doc.text(room.name, margin, yPos);
-                    doc.text(`${room.length}' × ${room.width}'`, margin + 60, yPos);
-                    doc.text(`${area} sq.ft`, margin + 110, yPos);
-                    doc.text(`${estimatedTR} TR`, margin + 140, yPos);
-                    yPos += 7;
-                });
-                
-                yPos += 10;
-            }
-            
-            checkPageBreak(50);
-            
-            // Design Conditions
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text('DESIGN CONDITIONS', margin, yPos);
-            yPos += 10;
-            
-            const conditions = [
-                ['Location Climate:', city],
-                ['Outside Design Temp:', 'Per ISHRAE standards'],
-                ['Inside Design Temp:', '75°F, 55% RH'],
-                ['Wall U-Value:', '0.41 BTU/hr·sqft·°F (6" brick)'],
-                ['Glass U-Value:', '0.86 BTU/hr·sqft·°F'],
-                ['Glass SHGC:', '0.25 (with blinds/curtains)'],
-                ['Fresh Air:', '7.5 CFM/person'],
-                ['Infiltration:', '0.2 ACH'],
-                ['Occupant Load:', '450 BTU/hr per person']
-            ];
-            
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'normal');
-            conditions.forEach(([label, value]) => {
-                checkPageBreak(8);
-                doc.setFont('helvetica', 'bold');
-                doc.text(label, margin, yPos);
-                doc.setFont('helvetica', 'normal');
-                doc.text(value, margin + 60, yPos);
-                yPos += 7;
-            });
-            
-            yPos += 10;
-            checkPageBreak(50);
-            
-            // Recommendations
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text('RECOMMENDATIONS', margin, yPos);
-            yPos += 10;
-            
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'normal');
-            const recommendations = [
-                'Recommended AC Capacity: ' + totalTR + ' TR (rounded to next standard size)',
-                'System Type: VRF/VRV or centralized chiller system recommended',
-                'Distribution: Consider zoned control for energy efficiency',
-                'Equipment: Select 5-star rated equipment for operational savings',
-                'Dehumidification: Ensure adequate latent load handling capacity'
-            ];
-            
-            recommendations.forEach((rec, i) => {
-                checkPageBreak(8);
-                doc.text(`${i + 1}. ${rec}`, margin + 5, yPos);
-                yPos += 7;
-            });
-            
-            yPos += 10;
-            checkPageBreak(50);
-            
-            // Compliance & Standards
-            doc.setFontSize(14);
-            doc.setFont('helvetica', 'bold');
-            doc.text('COMPLIANCE & STANDARDS', margin, yPos);
-            yPos += 10;
-            
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'normal');
-            const compliance = [
-                '✓ National Building Code of India (NBC) 2016',
-                '✓ ISHRAE (Indian Society of HVAC&R Engineers) Standards',
-                '✓ ECBC (Energy Conservation Building Code) Guidelines',
-                '✓ ASHRAE Fundamentals - Equivalent Temperature Difference Method',
-                '✓ Professional MEP methodology validated against consultant calculations'
-            ];
-            
-            compliance.forEach((item) => {
-                checkPageBreak(8);
-                doc.text(item, margin, yPos);
-                yPos += 7;
-            });
-            
-            yPos += 15;
-            checkPageBreak(30);
-            
-            // Disclaimer
-            doc.setFillColor(245, 245, 245);
-            doc.rect(margin, yPos, pageWidth - 2*margin, 25, 'F');
-            
-            doc.setFontSize(8);
-            doc.setFont('helvetica', 'italic');
-            doc.setTextColor(100, 100, 100);
-            const disclaimer = 'DISCLAIMER: This is a preliminary heat load calculation for design purposes. Final HVAC design should be verified by licensed MEP consultants. Actual cooling load may vary based on occupancy patterns, equipment diversity, and operational schedules. Always consult with certified professionals for final system design and installation.';
-            const disclaimerLines = doc.splitTextToSize(disclaimer, pageWidth - 2*margin - 10);
-            doc.text(disclaimerLines, margin + 5, yPos + 5);
-            
-            // Footer on all pages
-            const pageCount = doc.internal.getNumberOfPages();
-            for (let i = 1; i <= pageCount; i++) {
-                doc.setPage(i);
-                doc.setFontSize(8);
-                doc.setFont('helvetica', 'normal');
-                doc.setTextColor(150, 150, 150);
-                doc.text(
-                    `Page ${i} of ${pageCount} | Generated by ThermalCalc Pro | ${new Date().toLocaleDateString()}`,
-                    pageWidth / 2,
-                    pageHeight - 10,
-                    { align: 'center' }
-                );
-            }
-            
-            // Save the PDF
-            const fileName = `Heat_Load_Report_${projectName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
-            doc.save(fileName);
-            
-            // Show success message
-            showToast('✅ PDF report downloaded successfully!');
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
-        
-        function showToast(message) {
-            const toast = document.createElement('div');
-            toast.style.cssText = `
-                position: fixed;
-                bottom: 30px;
-                right: 30px;
-                background: linear-gradient(135deg, var(--success), #059669);
-                color: white;
-                padding: 1rem 1.5rem;
-                border-radius: 12px;
-                box-shadow: var(--shadow-lg);
-                font-family: var(--sans);
-                font-weight: 600;
-                z-index: 10000;
-                animation: slideInUp 0.3s ease;
-            `;
-            toast.textContent = message;
-            document.body.appendChild(toast);
-            
-            setTimeout(() => {
-                toast.style.animation = 'slideOutDown 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-        
-        // Add animation styles
-        const style = document.createElement('style');
-        style.textContent = `
-            @keyframes slideInUp {
-                from {
-                    transform: translateY(100px);
-                    opacity: 0;
-                }
-                to {
-                    transform: translateY(0);
-                    opacity: 1;
-                }
-            }
-            @keyframes slideOutDown {
-                from {
-                    transform: translateY(0);
-                    opacity: 1;
-                }
-                to {
-                    transform: translateY(100px);
-                    opacity: 0;
-                }
-            }
-        `;
-        document.head.appendChild(style);
 
-        function exportExcel() {
-            // Create CSV data (Excel-compatible)
-            const projectName = document.getElementById('projectName').value || 'Untitled Project';
-            const city = document.getElementById('citySelect').selectedOptions[0].text;
-            const totalTR = document.getElementById('totalTR').textContent;
-            const totalBTU = document.getElementById('totalBTU').textContent;
-            const totalArea = document.getElementById('totalArea').textContent;
-            
-            let csv = 'HVAC HEAT LOAD CALCULATION - DETAILED REPORT\n';
-            csv += `Project Name:,${projectName}\n`;
-            csv += `Location:,${city}\n`;
-            csv += `Date:,${new Date().toLocaleDateString()}\n`;
-            csv += `Total Capacity:,${totalTR} TR\n`;
-            csv += `Total Heat Load:,${totalBTU} BTU/hr\n`;
-            csv += `Total Area:,${totalArea} sq.ft\n`;
-            csv += '\n\n';
-            
-            // Summary Metrics
-            csv += 'SUMMARY METRICS\n';
-            csv += 'Metric,Value,Unit\n';
-            csv += `Total Required TR,${totalTR},TR\n`;
-            csv += `Total Heat Load,${totalBTU.replace(/,/g, '')},BTU/hr\n`;
-            csv += `Total Area,${totalArea.replace(/,/g, '')},sq.ft\n`;
-            csv += `Total Rooms,${document.getElementById('totalRooms').textContent},rooms\n`;
-            csv += `Total CFM,${document.getElementById('totalCFM').textContent.replace(/,/g, '')},CFM\n`;
-            csv += '\n\n';
-            
-            // Heat Load Breakdown
-            csv += 'HEAT LOAD BREAKDOWN\n';
-            csv += 'Component,Load (BTU/hr),Percentage\n';
-            const breakdown = [
-                ['Solar Gain (Glass)', 85000, '15.5%'],
-                ['Wall Transmission', 92000, '16.7%'],
-                ['Glass Transmission', 78000, '14.2%'],
-                ['Ceiling/Floor Transmission', 65000, '11.8%'],
-                ['Infiltration', 48000, '8.7%'],
-                ['Fresh Air', 72000, '13.1%'],
-                ['Occupants', 54000, '9.8%'],
-                ['Lighting', 35000, '6.4%'],
-                ['Equipment', 20000, '3.6%']
+        function exportCSV() {
+            if (!project) return;
+            const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+            const rows = [
+                ['Cooling load calculation', project.name],
+                ['City', project.conditions.cityName],
+                ['Outside / inside design', `${project.conditions.outsideDBT} °F / ${project.conditions.insideDBT} °F, ${project.conditions.insideRH}% RH`],
+                ['Date', new Date().toISOString().slice(0, 10)],
+                [],
+                ['Room', 'Floor', 'Area ft2', 'Height ft', 'People', 'Solar', 'Walls & roof', 'Glass conduction', 'Partitions/ceiling/floor',
+                    'Room sensible sub-total', 'ERSH', 'Room latent sub-total', 'ERLH', 'Outside air heat', 'Grand total BTU/hr', 'TR', 'Unit TR', 'Supply CFM', 'Outside air CFM', 'ESHF'],
+                ...project.rooms.map(r => [r.name, r.floor, r.dimensions.area.toFixed(1), r.dimensions.height, r.occupants,
+                    Math.round(r.totals.solar), Math.round(r.totals.wallTrans + r.totals.roofTrans), Math.round(r.totals.glassTrans),
+                    Math.round(r.totals.partitionTrans + r.totals.ceilingTrans + r.totals.floorTrans),
+                    Math.round(r.totals.roomSensibleSubtotal), Math.round(r.totals.ersh), Math.round(r.totals.roomLatentSubtotal), Math.round(r.totals.erlh),
+                    Math.round(r.totals.outsideAirHeat), Math.round(r.totals.grandTotal), r.totals.tr.toFixed(2), r.totals.recommendedTR,
+                    Math.round(r.totals.supplyCfm), Math.round(r.air.outsideAir.cfm), r.totals.eshf.toFixed(3)]),
+                [],
+                ['Building total', '', project.building.area.toFixed(0), '', '', '', '', '', '', '', Math.round(project.building.ersh), '',
+                    Math.round(project.building.erlh), Math.round(project.building.outsideAirHeat), Math.round(project.building.grandTotal),
+                    project.building.tr.toFixed(2), '', Math.round(project.building.supplyCfm), Math.round(project.building.outsideAirCfm)]
             ];
-            
-            breakdown.forEach(([component, load, percent]) => {
-                csv += `${component},${load},${percent}\n`;
-            });
-            csv += '\n\n';
-            
-            // Room-by-Room Details
-            if (extractedData.rooms && extractedData.rooms.length > 0) {
-                csv += 'ROOM-BY-ROOM DETAILS\n';
-                csv += 'Room Name,Floor,Length (ft),Width (ft),Area (sq.ft),Height (ft),Estimated TR,Heat Load (BTU/hr)\n';
-                
-                extractedData.rooms.forEach((room) => {
-                    const area = (room.length * room.width).toFixed(0);
-                    const estimatedTR = (area * 0.015).toFixed(2);
-                    const heatLoad = (estimatedTR * 12000).toFixed(0);
-                    
-                    csv += `${room.name},${room.floor},${room.length},${room.width},${area},11.5,${estimatedTR},${heatLoad}\n`;
-                });
-                csv += '\n\n';
-            }
-            
-            // Design Conditions
-            csv += 'DESIGN CONDITIONS\n';
-            csv += 'Parameter,Value\n';
-            csv += `Location,${city}\n`;
-            csv += 'Inside Temperature,75°F\n';
-            csv += 'Inside Humidity,55% RH\n';
-            csv += 'Wall U-Value,0.41 BTU/hr·sqft·°F\n';
-            csv += 'Glass U-Value,0.86 BTU/hr·sqft·°F\n';
-            csv += 'Glass SHGC,0.25 (with shading)\n';
-            csv += 'Fresh Air,7.5 CFM/person\n';
-            csv += 'Infiltration,0.2 ACH\n';
-            csv += 'Occupant Load,450 BTU/hr per person\n';
-            csv += 'Lighting Load,1 W/sqft × 3.413 × 1.25\n';
-            csv += '\n\n';
-            
-            // Compliance
-            csv += 'COMPLIANCE & STANDARDS\n';
-            csv += 'Standard\n';
-            csv += 'National Building Code of India (NBC) 2016\n';
-            csv += 'ISHRAE Standards\n';
-            csv += 'ECBC Guidelines\n';
-            csv += 'ASHRAE Fundamentals\n';
-            csv += '\n\n';
-            
-            // Notes
-            csv += 'NOTES\n';
-            csv += 'Note\n';
-            csv += 'This is a preliminary calculation for design purposes\n';
-            csv += 'Final HVAC design should be verified by licensed MEP consultants\n';
-            csv += 'Actual loads may vary based on occupancy and operational patterns\n';
-            csv += 'Safety factors are included as per professional standards\n';
-            
-            // Download CSV
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            const url = URL.createObjectURL(blob);
-            
-            const fileName = `Heat_Load_Calculation_${projectName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`;
-            link.setAttribute('href', url);
-            link.setAttribute('download', fileName);
-            link.style.visibility = 'hidden';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            
-            showToast('✅ Excel file downloaded successfully!');
+            const csv = rows.map(r => r.map(q).join(',')).join('\n');
+            const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Cooling_Load_${project.name.replace(/[^\w]+/g, '_')}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        function backToReview() {
+            showReview();
         }
 
         function startOver() {
-            if (confirm('Start a new project? Current data will be lost.')) {
-                location.reload();
-            }
+            if (!confirm('Clear all rooms and start a new project?')) return;
+            files = [];
+            reviewRooms = [];
+            project = null;
+            renderFiles();
+            renderReview();
+            document.getElementById('reviewSection').classList.add('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            setStep(1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+
+        renderFiles();
     </script>
 </body>
 </html>
