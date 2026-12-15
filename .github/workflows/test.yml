@@ -13,6 +13,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       # The command line tool on the reference plans, as an agent or reviewer runs it.
       - run: node bin/thermalscan.js run test/fixtures/plan-*-floor.items.json --height 14.5 --compare test/fixtures/reference-bungalow.json --out out/drawings-only

@@ -37,8 +37,15 @@ async function pdfPages(file) {
       process.stderr.write(`${path.basename(file)} page ${i}: no text layer; scanned pages need OCR, which only the page does. Skipped.\n`);
       continue;
     }
-    const segments = await pdfgeom.extractSegments(pdf, page, pdfjs.OPS);
-    pages.push({ passes: [items], ocr: false, segments });
+    let segments = [];
+    const warnings = [];
+    try {
+      segments = await pdfgeom.extractSegments(pdf, page, pdfjs.OPS);
+    } catch (e) {
+      // As on the page: rooms still come from the text; say why walls and glass will be assumed.
+      warnings.push(`page ${i}: could not read wall and window lines (${e.message})`);
+    }
+    pages.push({ passes: [items], ocr: false, segments, warnings });
   }
   return pages;
 }
@@ -54,6 +61,7 @@ async function readPlans(files) {
     else if (/\.items\.json$/i.test(file)) pages = fixturePages(file);
     else throw new Error(`${file}: give a .pdf or a .items.json fixture`);
     const result = pipeline.fromPages(pages, path.basename(file));
+    result.warnings.forEach((w) => process.stderr.write(`${path.basename(file)}: ${w}\n`));
     rows.push(...result.rooms);
     plans.push(...result.plans);
     north = north || result.north;

@@ -126,7 +126,7 @@
     return passes;
   }
 
-  /** Returns [{ passes: [items], ocr, segments }] per page. */
+  /** Returns [{ passes: [items], ocr, segments, warnings }] per page. */
   async function readPages(file, onStatus) {
     const { drawing, pdfgeom } = root.ThermalScan;
     if (file.type.startsWith('image/')) {
@@ -142,12 +142,14 @@
       const viewport = page.getViewport({ scale: 1 });
       const items = drawing.fromPdfTextContent(await page.getTextContent(), viewport);
       let segments = [];
+      const warnings = [];
       if (pdfgeom) {
         try {
           onStatus(`Reading walls and windows on page ${i}`);
           segments = await pdfgeom.extractSegments(pdf, page, root.pdfjsLib.OPS);
         } catch (e) {
-          segments = [];
+          // Rooms can still be read from the text; say why walls and glass will be assumed.
+          warnings.push(`page ${i}: could not read wall and window lines (${e.message})`);
         }
       }
       if (drawing.needsOcr(items)) {
@@ -157,9 +159,9 @@
         canvas.width = vp.width;
         canvas.height = vp.height;
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        pages.push({ passes: await ocrPasses(inkOnly(canvas), scale, onStatus), ocr: true, segments });
+        pages.push({ passes: await ocrPasses(inkOnly(canvas), scale, onStatus), ocr: true, segments, warnings });
       } else {
-        pages.push({ passes: [items], ocr: false, segments });
+        pages.push({ passes: [items], ocr: false, segments, warnings });
       }
     }
     return pages;

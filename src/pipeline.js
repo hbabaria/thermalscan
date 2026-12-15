@@ -6,8 +6,8 @@
  * tool (bin/thermalscan.js) and the tests all call these functions, so a change
  * here shows up the same way in each.
  *
- *   fromPages(pages, fileName)       pages read by src/reader.js (browser) or bin/thermalscan.js (Node)
- *                                     -> { rooms: [row], plans, ocr, geometry, north, missingSizes }
+ *   fromPages(pages, fileName)       pages read by src/reader.js (browser) or bin/plans.js (Node)
+ *                                     -> { rooms: [row], plans, ocr, geometry, north, missingSizes, warnings }
  *   stackFloors(plans, rows)         sets row.aboveAuto from the floor plans lined up on one another
  *   buildProject(rows, options)      ticked rows -> engine.calculateProject() result
  *
@@ -34,8 +34,9 @@
 
   /**
    * Review rows and floor plans from one drawing file.
-   * @param {Array} pages  [{ passes: [items], ocr, segments }], one entry per page;
-   *   passes are positioned text items (one list, or several OCR passes to merge)
+   * @param {Array} pages  [{ passes: [items], ocr, segments, warnings? }], one entry per page;
+   *   passes are positioned text items (one list, or several OCR passes to merge);
+   *   warnings are problems met while reading the page, shown to the person
    * @param {string} fileName  used to tell the floor ("Ground Floor.pdf")
    * Rows found on the drawing's wall and window layers carry
    * `envelope: { method, sides: [{ side, lengthFt, glassFt, external }] }`
@@ -46,6 +47,7 @@
     const rooms = [];
     const plans = [];
     const missingSizes = [];
+    const warnings = [];
     let ocr = false;
     let geometry = false;
     let north = null;
@@ -54,6 +56,7 @@
       const found = results.length > 1 ? drawing.mergeRoomLists(results.map((r) => r.rooms), 15) : results[0].rooms;
       const floor = drawing.detectFloorFromName(fileName) || results.map((r) => r.floor).find(Boolean) || 'ground';
       ocr = ocr || p.ocr;
+      warnings.push(...(p.warnings || []));
       const foundNames = found.map((r) => r.name.toLowerCase());
       results[0].unmatchedLabels.forEach((l) => {
         if (drawing.classify(l)?.conditioned && !foundNames.some((n) => n.includes(l.toLowerCase()))) missingSizes.push(l);
@@ -95,7 +98,7 @@
       });
       plans.push(plan);
     });
-    return { rooms, plans, ocr, geometry, north, missingSizes };
+    return { rooms, plans, ocr, geometry, north, missingSizes, warnings };
   }
 
   /**

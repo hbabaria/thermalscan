@@ -7,12 +7,16 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "golden": "node scripts/golden.js",
-    "thermalscan": "node bin/thermalscan.js"
+    "thermalscan": "node bin/thermalscan.js",
+    "lint": "eslint --no-inline-config --max-warnings 0 ."
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "pdfjs-dist": "4.10.38"
   },
   "bin": {
