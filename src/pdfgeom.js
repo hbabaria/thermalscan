@@ -104,11 +104,9 @@
   /** Reads a pdf.js page: segments tagged with layer names. */
   async function extractSegments(pdf, page, OPS) {
     const layerNames = {};
-    try {
-      const config = await pdf.getOptionalContentConfig();
-      const groups = config && config.getGroups ? config.getGroups() : null;
-      if (groups) Object.entries(groups).forEach(([id, g]) => { layerNames[id] = g.name || id; });
-    } catch (e) { /* no layers */ }
+    const config = await pdf.getOptionalContentConfig();
+    const groups = config && config.getGroups ? config.getGroups() : null;
+    if (groups) Object.entries(groups).forEach(([id, g]) => { layerNames[id] = g.name || id; });
     const opList = await page.getOperatorList();
     const viewport = page.getViewport({ scale: 1 });
     return segmentsFromOperatorList(opList, OPS, viewport.transform, layerNames);
