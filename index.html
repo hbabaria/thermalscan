@@ -687,6 +687,7 @@
     <script src="src/drawing.js"></script>
     <script src="src/pdfgeom.js"></script>
     <script src="src/envelope.js"></script>
+    <script src="src/pipeline.js"></script>
     <script src="src/reader.js"></script>
     <script src="src/report.js"></script>
 </head>
@@ -876,13 +877,8 @@
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
         }
-        const { engine, drawing, report, reader } = window.ThermalScan;
-
-        const FLOOR_NAMES = {
-            basement: 'Basement', ground: 'Ground Floor', first: 'First Floor', second: 'Second Floor',
-            third: 'Third Floor', fourth: 'Fourth Floor', terrace: 'Terrace / Penthouse'
-        };
-        const FLOOR_ORDER = Object.keys(FLOOR_NAMES);
+        const { engine, report, reader, pipeline } = window.ThermalScan;
+        const { FLOOR_NAMES } = pipeline;
         const FACING_OPTIONS = [
             ['west', 'W + S corner'], ['north', 'N + W corner'], ['east', 'E + N corner'], ['south', 'S + E corner'],
             ['northwest', 'NW + SW corner'], ['southwest', 'SW + SE corner'], ['northeast', 'NE + NW corner'], ['southeast', 'SE + NE corner'],
@@ -973,7 +969,6 @@
                     const result = await reader.readDrawing(file, (msg) => { f.status = msg; renderFiles(); });
                     result.rooms.forEach(r => {
                         r.fileId = f.id;
-                        if (r.envelope) r.facing = 'drawing';
                         reviewRooms.push(r);
                     });
                     f.plans = result.plans;
@@ -1006,16 +1001,7 @@
 
         /** What is above each room, from the floor plans lined up on one another. */
         function stackFloors() {
-            const plans = [];
-            files.forEach(f => (f.plans || []).forEach(p => {
-                if (p.points.length) plans.push({ level: FLOOR_ORDER.indexOf(p.floor), points: p.points, rooms: p.rooms });
-            }));
-            reviewRooms.forEach(r => { delete r.aboveAuto; });
-            if (!plans.length) return;
-            const result = window.ThermalScan.envelope.spaceAbove(plans);
-            plans.forEach((p, i) => p.rooms.forEach((pr, j) => {
-                if (result[i][j]) pr.row.aboveAuto = result[i][j];
-            }));
+            pipeline.stackFloors(files.flatMap(f => f.plans || []), reviewRooms);
         }
 
         function removeFile(id) {
@@ -1049,9 +1035,7 @@
         }
 
         function drawingEnvelope(r) {
-            return window.ThermalScan.envelope.toEngineEnvelope(r.envelope, r.height, {
-                north: document.getElementById('northSelect').value
-            });
+            return pipeline.drawingEnvelope(r, document.getElementById('northSelect').value);
         }
 
         function glassText(r) {
@@ -1110,47 +1094,19 @@
             renderFiles();
         });
 
-        function toEngineRoom(r, topFloor) {
-            const room = {
-                name: r.name,
-                floor: FLOOR_NAMES[r.floor] || r.floor,
-                length: r.length,
-                width: r.width,
-                height: r.height,
-                occupants: r.occupants,
-                equipmentWatts: r.equipmentWatts,
-                kitchenWatts: r.type === 'kitchen' ? 1000 : 0,
-                wallConstruction: document.getElementById('wallType').value,
-                facing: r.facing === 'internal' ? 'west' : r.facing,
-                windowToWallRatio: r.windowToWallRatio,
-                above: r.above === 'auto' ? (r.aboveAuto || (r.floor === topFloor ? 'roof_exposed' : 'conditioned')) : r.above,
-                below: r.floor === 'ground' || r.floor === 'basement' ? 'ground' : 'conditioned'
-            };
-            if (r.facing === 'drawing' && r.envelope) {
-                Object.assign(room, drawingEnvelope(r));
-            } else if (r.facing === 'internal') {
-                const L = Math.max(r.length, r.width);
-                const W = Math.min(r.length, r.width);
-                room.walls = [L, W, L, W].map(length => ({ length, type: 'partition_unconditioned' }));
-                room.windows = [];
-            }
-            return room;
-        }
-
         // ---------------- Calculate ----------------
         function calculateAll() {
-            const selected = reviewRooms.filter(r => r.include);
-            if (selected.length === 0) {
+            if (!reviewRooms.some(r => r.include)) {
                 alert('Tick at least one room to air-condition.');
                 return;
             }
-            const topFloor = selected.map(r => r.floor).sort((a, b) => FLOOR_ORDER.indexOf(a) - FLOOR_ORDER.indexOf(b)).pop();
             try {
-                project = engine.calculateProject({
+                project = pipeline.buildProject(reviewRooms, {
                     name: document.getElementById('projectName').value.trim() || 'Cooling load calculation',
                     city: document.getElementById('citySelect').value,
-                    settings: { glassShading: document.getElementById('glassType').value },
-                    rooms: selected.map(r => toEngineRoom(r, topFloor))
+                    glassShading: document.getElementById('glassType').value,
+                    wallConstruction: document.getElementById('wallType').value,
+                    north: document.getElementById('northSelect').value
                 });
             } catch (err) {
                 alert(err.message);

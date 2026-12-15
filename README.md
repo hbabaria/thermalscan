@@ -31,7 +31,7 @@ The report follows the Carrier E-20 / ISHRAE room heat load sheet that Indian ME
 
 ## Calculation engine
 
-`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/drawing.js` finds rooms in drawing text, `src/pdfgeom.js` pulls line segments and their CAD layers out of a PDF, `src/envelope.js` turns them into outside walls, glass and stacked floors, `src/reader.js` does the reading in the browser (pdf.js or OCR), and `src/report.js` renders the report. All are plain JavaScript with no build step.
+`src/engine.js` holds the only copy of the calculation, shared by the page and the tests. `src/drawing.js` finds rooms in drawing text, `src/pdfgeom.js` pulls line segments and their CAD layers out of a PDF, `src/envelope.js` turns them into outside walls, glass and stacked floors, `src/pipeline.js` turns what was read into review rows and review rows into an engine project, `src/reader.js` does the reading in the browser (pdf.js or OCR), and `src/report.js` renders the report. All are plain JavaScript with no build step. [docs/feature-map.md](docs/feature-map.md) maps each step on the page to its code.
 
 Main assumptions, all adjustable through `settings`:
 
@@ -62,9 +62,19 @@ When walls are not given, the engine assumes a corner room. The long wall faces 
 
 `test/calibration.test.js` runs the consultant E-20 sheet for an 18-room bungalow in Ahmedabad (`test/fixtures/reference-bungalow.json`, anonymised). Given the sheet's own entries, the engine reproduces every room's ERSH, ERLH, outside air heat, grand total and supply CFM within 0.1%, with two documented exceptions. `test/drawing.test.js` reads the three floor plans of the same house (text only, title block removed), and `test/envelope.test.js` their wall, window and door lines (geometry only).
 
-From the three plans alone (no inputs typed in, heights set to the sheet's 14.5 ft), the 13 rooms that are on both the plans and the sheet come to 49.8 to 54.4 TR, depending on where north is taken, against 53.9 TR on the sheet. The sheet's room orientations do not follow one north on these plans, so a single figure cannot be matched; individual rooms differ by up to about 25%, mostly from glass orientation.
+From the three plans alone (no inputs typed in, heights set to the sheet's 14.5 ft), the 13 rooms that are on both the plans and the sheet come to 47.2 TR with north at the top of the sheet and 50.3 TR with north at the bottom, against 50.7 TR on the sheet. The sheet's room orientations do not follow one north on these plans, so a single figure cannot be matched; individual rooms differ by up to about 25%, mostly from glass orientation. The room-by-room tables are in `test/golden/drawings-only-north-up.md` and `test/golden/drawings-only-north-down.md`, and are checked by the tests.
 
 Scanned plans: OCR keeps only dark ink (coloured services and grey furniture are dropped), reads the page in tiles, twice (sparse text and page layout), and puts right common misreads of room words. On a 300 dpi render of the first floor plan it finds 6 of 9 room sizes, against 1 before.
+
+## Command line
+
+The same path as the page, without a browser:
+
+```
+node bin/thermalscan.js run test/fixtures/plan-*-floor.items.json --height 14.5 --compare test/fixtures/reference-bungalow.json --out out/
+```
+
+It prints one line per room (area, glass, outside walls, ERSH, ERLH, TR and, with `--compare`, the consultant's TR) and writes `rows.json`, `project.json`, `report.html` and `summary.md`. PDF plans work too after `npm install` (pdf.js); scanned plans need the page's OCR. `--render` also saves the report as PDF and PNG with Playwright.
 
 ## Tests
 
@@ -72,7 +82,9 @@ Scanned plans: OCR keeps only dark ink (coloured services and grey furniture are
 npm test
 ```
 
-Needs Node 18 or later; there is nothing to install. OCR in the browser loads Tesseract.js (Apache-2.0) from a CDN the first time a scan is read.
+Needs Node 18 or later; the tests need nothing installed. OCR in the browser loads Tesseract.js (Apache-2.0) from a CDN the first time a scan is read.
+
+`test/golden/` keeps the full results of four cases: the consultant sheet's own entries (64.47 TR), the three plans read with north up and with north down, and two rooms entered by hand. Any change to their numbers fails the tests. When a change is meant to move them, run `npm run golden -- --update` and commit the new files: the `.md` diff shows the change room by room. `npm run golden -- --pdf out/` prints each case's report.
 
 ## Roadmap
 
