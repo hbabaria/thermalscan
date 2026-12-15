@@ -5,9 +5,17 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "golden": "node scripts/golden.js",
+    "thermalscan": "node bin/thermalscan.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "4.10.38"
+  },
+  "bin": {
+    "thermalscan": "bin/thermalscan.js"
   }
 }

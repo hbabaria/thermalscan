@@ -1,0 +1,46 @@
+{
+ "building": {
+  "rooms": 2,
+  "area": 896,
+  "ersh": 72628.431,
+  "erlh": 3018.246,
+  "outsideAirHeat": 7650.872,
+  "grandTotal": 83297.55,
+  "tr": 6.941,
+  "supplyCfm": 3248.722
+ },
+ "rooms": [
+  {
+   "floor": "Ground Floor",
+   "name": "Living Room",
+   "area": 672,
+   "height": 14.5,
+   "envelope": "assumed",
+   "glass": 226.2,
+   "outside": "W S",
+   "roof": false,
+   "ersh": 49284.254,
+   "erlh": 2492.537,
+   "tr": 4.832,
+   "supplyCfm": 2204.52
+  },
+  {
+   "floor": "First Floor",
+   "name": "Bedroom",
+   "area": 224,
+   "height": 14.5,
+   "envelope": "assumed",
+   "glass": 87,
+   "outside": "W S",
+   "roof": true,
+   "ersh": 23344.178,
+   "erlh": 525.709,
+   "tr": 2.109,
+   "supplyCfm": 1044.202
+  }
+ ],
+ "warnings": [
+  "Living Room: external walls and glazing not given; assumed a corner room with the long wall facing west. Check against the drawing.",
+  "Bedroom: external walls and glazing not given; assumed a corner room with the long wall facing west. Check against the drawing."
+ ]
+}

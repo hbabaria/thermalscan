@@ -11,4 +11,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm test
+      # The command line tool on the reference plans, as an agent or reviewer runs it.
+      - run: node bin/thermalscan.js run test/fixtures/plan-*-floor.items.json --height 14.5 --compare test/fixtures/reference-bungalow.json --out out/drawings-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drawings-only
+          path: out/drawings-only

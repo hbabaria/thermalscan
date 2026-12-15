@@ -9,7 +9,7 @@
  *   (src/envelope.js), and the floors stacked on one another tell what is
  *   above each room.
  *
- * Needs window.pdfjsLib and window.ThermalScan.drawing / pdfgeom / envelope.
+ * Needs window.pdfjsLib and window.ThermalScan.drawing / pdfgeom / pipeline.
  */
 (function (root) {
   'use strict';
@@ -167,69 +167,12 @@
 
   /**
    * Reads one drawing file. Returns review rows and, per page, a plan for
-   * stacking floors:
+   * stacking floors (see fromPages in src/pipeline.js):
    * { rooms: [...], plans: [{ floor, points, rooms: [{ row, box, conditioned }] }], ocr, geometry, north, missingSizes }
- * north is the north arrow's direction on the sheet when one was found.
-   * Rows found on the drawing's wall and window layers carry
-   * `envelope: { method, sides: [{ side, lengthFt, glassFt, external }] }`
-   * with sides as drawn on the page (up, right, down, left).
    */
   async function readDrawing(file, onStatus = () => {}) {
-    const { drawing, envelope } = root.ThermalScan;
     const pages = await readPages(file, onStatus);
-    const rooms = [];
-    const plans = [];
-    const missingSizes = [];
-    let ocr = false;
-    let geometry = false;
-    let north = null;
-    pages.forEach((p) => {
-      const results = p.passes.map((items) => drawing.extractRooms(items, { ocr: p.ocr }));
-      const found = results.length > 1 ? drawing.mergeRoomLists(results.map((r) => r.rooms), 15) : results[0].rooms;
-      const floor = drawing.detectFloorFromName(file.name) || results.map((r) => r.floor).find(Boolean) || 'ground';
-      ocr = ocr || p.ocr;
-      const foundNames = found.map((r) => r.name.toLowerCase());
-      results[0].unmatchedLabels.forEach((l) => {
-        if (drawing.classify(l)?.conditioned && !foundNames.some((n) => n.includes(l.toLowerCase()))) missingSizes.push(l);
-      });
-
-      if (envelope && !north && p.segments.length) north = envelope.detectNorth(p.passes[0], p.segments);
-      const analysis = envelope && p.segments.length ? envelope.analyse(found, p.segments) : { rooms: [] };
-      const plan = { floor, points: [], rooms: [] };
-      if (analysis.scale) {
-        geometry = true;
-        plan.points = envelope.anchorPoints(p.segments, analysis.scale);
-      }
-      found.forEach((r, index) => {
-        const a = analysis.rooms.find((x) => x.index === index);
-        const row = {
-          include: r.conditioned,
-          name: r.name,
-          type: r.type,
-          floor,
-          length: r.length,
-          width: r.width,
-          height: 12,
-          occupants: r.occupants,
-          equipmentWatts: r.equipmentWatts,
-          facing: 'west',
-          windowToWallRatio: r.windowToWallRatio,
-          above: 'auto',
-          sizeText: r.sizeText,
-        };
-        if (a) {
-          row.envelope = { method: a.method, sides: a.sides.map(({ side, lengthFt, glassFt, external }) => ({ side, lengthFt, glassFt, external })) };
-          plan.rooms.push({
-            row,
-            conditioned: r.conditioned,
-            box: { x1: a.box.x1 / analysis.scale, x2: a.box.x2 / analysis.scale, y1: a.box.y1 / analysis.scale, y2: a.box.y2 / analysis.scale },
-          });
-        }
-        rooms.push(row);
-      });
-      plans.push(plan);
-    });
-    return { rooms, plans, ocr, geometry, north, missingSizes };
+    return root.ThermalScan.pipeline.fromPages(pages, file.name);
   }
 
   root.ThermalScan = Object.assign(root.ThermalScan || {}, { reader: { readDrawing, inkOnly } });

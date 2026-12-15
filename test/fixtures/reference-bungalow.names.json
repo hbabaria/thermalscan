@@ -1,0 +1,22 @@
+{
+  "description": "Rooms on the reference bungalow's plans, by floor, and the consultant sheet number (test/fixtures/reference-bungalow.json) each one matches. Rooms not listed are not on the sheet.",
+  "Ground Floor": {
+    "Living Area": 1,
+    "Drawing Area": 2,
+    "Dining": 3,
+    "Parents Bedroom": 4,
+    "Kitchen": 5,
+    "Guest Bedroom": 6
+  },
+  "First Floor": {
+    "Master Bedroom": 7,
+    "Daughter Bedroom 1": 9,
+    "Daughter Bedroom 2": 10,
+    "Dressing+Toilet 3": 11
+  },
+  "Second Floor": {
+    "Lounge": 12,
+    "Home Theatre": 13,
+    "Gym": 14
+  }
+}
